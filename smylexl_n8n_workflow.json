@@ -1,0 +1,894 @@
+{
+  "name": "SmyleXL Dental Clinic - AI Receptionist",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": [
+          "GET",
+          "POST"
+        ],
+        "path": "smylexl-sinhagad",
+        "responseMode": "responseNode",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "GET, POST, OPTIONS"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type, Authorization, x-requested-with"
+              }
+            ]
+          }
+        }
+      },
+      "id": "node-smylexl-webhook-01",
+      "name": "SmyleXL Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        180,
+        400
+      ],
+      "webhookId": "smylexl-sinhagad-webhook-id"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nconst query = item.query || {};\nconst VERIFY_TOKEN = 'smylexl_sinhagad_token';\n\nif (query.action === 'clinic_summary') {\n  const staticData = $getWorkflowStaticData('global');\n  const istMs = Date.now() + (5.5 * 60 * 60 * 1000);\n  const todayIst = new Date(istMs).toISOString().slice(0, 10);\n  const leads = Array.isArray(staticData.leads) ? staticData.leads : [];\n  const todayLeads = leads.filter(l => {\n    const dt = l.timestamp ? new Date(l.timestamp) : new Date();\n    return new Date(dt.getTime() + 5.5 * 3600 * 1000).toISOString().slice(0, 10) === todayIst;\n  });\n  let newLeads = 0, rescheduled = 0, cancelled = 0, urgentCount = 0;\n  for (const l of todayLeads) {\n    if (l.booking_status === 'Rescheduled') rescheduled++;\n    else if (l.booking_status === 'Cancelled') cancelled++;\n    else newLeads++;\n    if ((l.urgency || '').toLowerCase() === 'urgent') urgentCount++;\n  }\n  return [{\n    json: {\n      route_get: 'clinic_summary',\n      summary: {\n        status: 'success',\n        clinic: 'SmyleXL Dental Clinic – Sinhagad Road, Pune',\n        date_ist: todayIst,\n        total_today: todayLeads.length,\n        total_all_time: leads.length,\n        new_leads: newLeads,\n        rescheduled: rescheduled,\n        cancelled: cancelled,\n        urgent_count: urgentCount,\n        recent_leads: leads.slice(-15).reverse()\n      }\n    }\n  }];\n}\n\nconst mode = query['hub.mode'];\nconst verifyToken = query['hub.verify_token'];\nconst challenge = query['hub.challenge'];\n\nif (mode === 'subscribe' && verifyToken === VERIFY_TOKEN) {\n  return [{\n    json: {\n      route_get: 'meta_valid',\n      challenge: String(challenge !== undefined && challenge !== '' ? challenge : 'SmyleXL Dental AI Webhook Active')\n    }\n  }];\n}\n\nreturn [{\n  json: {\n    route_get: 'meta_forbidden',\n    error: 'Forbidden: Invalid hub.mode or hub.verify_token'\n  }\n}];"
+      },
+      "id": "node-route-get-01b",
+      "name": "Route GET Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-get-summary-01",
+              "leftValue": "={{ $json.route_get }}",
+              "rightValue": "clinic_summary",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "node-if-get-summary-01c",
+      "name": "Is GET Clinic Summary?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        620,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.summary) }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Content-Type",
+                "value": "application/json; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "id": "node-respond-get-summary-01d",
+      "name": "Respond GET Summary",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        860,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-meta-token-01",
+              "leftValue": "={{ $json.route_get }}",
+              "rightValue": "meta_valid",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "node-if-meta-valid-01e",
+      "name": "Is Meta Token Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        860,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.challenge }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Content-Type",
+                "value": "text/plain; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "id": "node-respond-meta-challenge-05",
+      "name": "Respond Meta Challenge",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1100,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "Forbidden",
+        "options": {
+          "responseCode": 403,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Content-Type",
+                "value": "text/plain; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "id": "node-respond-meta-forbidden-05b",
+      "name": "Respond Meta Forbidden",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1100,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nconst headers = item.headers || {};\nconst query = item.query || {};\nlet body = item.body || {};\n\nif (typeof body === 'string') {\n  try {\n    body = JSON.parse(body);\n  } catch (e) {\n    body = { message: body };\n  }\n}\n\n// 0. Clinic Summary Action (POST)\nif (body.action === 'clinic_summary' || query.action === 'clinic_summary') {\n  const staticData = $getWorkflowStaticData('global');\n  const istMs = Date.now() + (5.5 * 60 * 60 * 1000);\n  const todayIst = new Date(istMs).toISOString().slice(0, 10);\n  const leads = Array.isArray(staticData.leads) ? staticData.leads : [];\n  const todayLeads = leads.filter(l => {\n    const dt = l.timestamp ? new Date(l.timestamp) : new Date();\n    return new Date(dt.getTime() + 5.5 * 3600 * 1000).toISOString().slice(0, 10) === todayIst;\n  });\n  let newLeads = 0, rescheduled = 0, cancelled = 0, urgentCount = 0;\n  for (const l of todayLeads) {\n    if (l.booking_status === 'Rescheduled') rescheduled++;\n    else if (l.booking_status === 'Cancelled') cancelled++;\n    else newLeads++;\n    if ((l.urgency || '').toLowerCase() === 'urgent') urgentCount++;\n  }\n  return [{\n    json: {\n      route: 'clinic_summary',\n      summary: {\n        status: 'success',\n        clinic: 'SmyleXL Dental Clinic – Sinhagad Road, Pune',\n        date_ist: todayIst,\n        total_today: todayLeads.length,\n        total_all_time: leads.length,\n        new_leads: newLeads,\n        rescheduled: rescheduled,\n        cancelled: cancelled,\n        urgent_count: urgentCount,\n        recent_leads: leads.slice(-15).reverse()\n      }\n    }\n  }];\n}\n\n// 1. Meta WhatsApp Status Receipts (Delivery / Read receipts - ignore per specification)\nif (body.entry && Array.isArray(body.entry)) {\n  for (const entry of body.entry) {\n    if (entry.changes && Array.isArray(entry.changes)) {\n      for (const change of entry.changes) {\n        const val = change.value || {};\n        if (val.statuses && (!val.messages || val.messages.length === 0)) {\n          return [{\n            json: {\n              route: 'meta_receipt',\n              status: 'receipt_acknowledged',\n              reason: 'Ignored delivery/read status receipt'\n            }\n          }];\n        }\n      }\n    }\n  }\n}\n\n// 2. Extract Message from WhatsApp Cloud API or Web Demo UI\nlet messageText = '';\nlet senderPhone = '';\nlet senderName = '';\nlet sessionId = '';\nlet channel = 'web';\nlet phoneNumberId = '';\n\nif (body.entry && Array.isArray(body.entry) && body.entry[0]?.changes?.[0]?.value?.messages?.[0]) {\n  channel = 'whatsapp';\n  const val = body.entry[0].changes[0].value;\n  const msg = val.messages[0];\n  const contact = val.contacts?.[0];\n  phoneNumberId = val.metadata?.phone_number_id || '';\n\n  senderPhone = msg.from || '';\n  senderName = contact?.profile?.name || '';\n  sessionId = 'wa_' + senderPhone;\n\n  if (msg.type === 'text' && msg.text?.body) {\n    messageText = msg.text.body;\n  } else {\n    messageText = msg.caption || '[Non-text message received]';\n  }\n} else {\n  channel = 'web';\n  messageText = body.message || body.text || '';\n  senderPhone = body.patientPhone || body.phone || '';\n  senderName = body.patientName || body.name || '';\n  sessionId = body.sessionId || body.session_id || 'demo_session_' + (senderPhone || 'guest');\n}\n\nreturn [{\n  json: {\n    route: 'process_message',\n    channel: channel,\n    message: String(messageText).trim(),\n    sender_phone: String(senderPhone).trim(),\n    sender_name: String(senderName).trim(),\n    session_id: String(sessionId).trim(),\n    phone_number_id: String(phoneNumberId).trim(),\n    timestamp: new Date().toISOString()\n  }\n}];"
+      },
+      "id": "node-parse-route-02",
+      "name": "Parse & Route Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-is-msg-01",
+              "leftValue": "={{ $json.route }}",
+              "rightValue": "process_message",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "node-if-process-msg-03",
+      "name": "Is Message Processable?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        680,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-post-summary-01",
+              "leftValue": "={{ $json.route }}",
+              "rightValue": "clinic_summary",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "node-if-post-summary-03b",
+      "name": "Is POST Clinic Summary?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        920,
+        620
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.summary) }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Content-Type",
+                "value": "application/json; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "id": "node-respond-post-summary-06b",
+      "name": "Respond POST Summary",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1180,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "node-respond-meta-receipt-06",
+      "name": "Respond Meta Receipt",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1180,
+        700
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst sessionId = input.session_id || 'default_session';\n\n// ==========================================\n// CENTRAL CONFIGURATION NODE (Paste keys here)\n// ==========================================\nconst CONFIG = {\n  // Paste your Google Gemini API Key here (Free tier gemini-2.5-flash)\n  GEMINI_API_KEY: \"PASTE_YOUR_GEMINI_API_KEY_HERE\",\n\n  // Paste your Google Sheets Apps Script Web App URL here (from sheets_apps_script.gs)\n  SHEETS_WEBHOOK_URL: \"PASTE_GOOGLE_APPS_SCRIPT_WEBHOOK_URL_HERE\",\n\n  // Meta WhatsApp Cloud API credentials (Graph API v21.0)\n  WHATSAPP_TOKEN: \"PASTE_META_WHATSAPP_ACCESS_TOKEN_HERE\",\n  WHATSAPP_PHONE_NUMBER_ID: \"PASTE_PHONE_NUMBER_ID_HERE\",\n  WHATSAPP_VERIFY_TOKEN: \"smylexl_sinhagad_token\"\n};\n\n// Access persistent workflow static memory across executions\nconst staticData = $getWorkflowStaticData('global');\nif (!staticData.sessions) staticData.sessions = {};\nif (!staticData.leads) staticData.leads = [];\n\nif (!staticData.sessions[sessionId]) {\n  staticData.sessions[sessionId] = {\n    history: [],\n    patient_name: input.sender_name || '',\n    patient_phone: input.sender_phone || '',\n    preferred_slot: '',\n    treatment_needed: '',\n    booking_status: 'New Lead'\n  };\n}\n\nconst session = staticData.sessions[sessionId];\nif (input.sender_name && !session.patient_name) session.patient_name = input.sender_name;\nif (input.sender_phone && !session.patient_phone) session.patient_phone = input.sender_phone;\n\nconst recentHistory = (session.history || []).slice(-10);\nconst contents = [];\nfor (const turn of recentHistory) {\n  contents.push({\n    role: turn.role === 'model' ? 'model' : 'user',\n    parts: [{ text: turn.text }]\n  });\n}\ncontents.push({\n  role: 'user',\n  parts: [{ text: input.message }]\n});\n\nconst geminiPayload = {\n  systemInstruction: {\n    parts: [{ text: `You are the friendly, professional AI Receptionist for SmyleXL Dental Clinic – Sinhagad Road, Pune.\nLead Dentist: Dr. Ganesh C. Kulkarni & Multi-Speciality Team:\n- Root Canal (RCT): Endodontist & Dr. Ganesh Kulkarni\n- Dental Implants: Implantologist & Dr. Ganesh Kulkarni\n- Braces & Invisible Aligners: Orthodontist & Dr. Ganesh Kulkarni\n- Gum / Bleeding / Ulcer Care: Periodontist & Dr. Ganesh Kulkarni\n- Veneers / Smile Makeover / Whitening: Cosmetic Dentist & Dr. Ganesh Kulkarni\n- Kids Dentistry: Pediatric Dentist & Dr. Ganesh Kulkarni\n- Wisdom Tooth, Fillings, Crowns & Bridges, CBCT 3D Scan: Dr. Ganesh C. Kulkarni & Team\n\nAddress: Shop No. 207, 2nd Floor, Mango Nest Commercial Complex, 12/4, Sinhagad Road, Near Lokmat Office, Opposite Shell Petrol Pump, Vadgaon Khurd / Nanded Fata, Pune 411068.\nPhone / WhatsApp: +91 89564 05830.\nHours: Monday to Saturday 10:00 AM – 9:00 PM. Sunday: CLOSED.\nClinic Highlights: 5-step sterilization, near-zero waiting time, transparent pricing confirmed after initial diagnostic consultation; accepts UPI, Cards, Cash, Cheques.\nTreatments: Root Canal Treatment (RCT), Dental Implants, Wisdom Tooth Removal, Braces & Invisible Aligners, Teeth Cleaning/Whitening, Dental Fillings, Crowns & Bridges, Veneers, Smile Makeover, Kids Dentistry, Gum/Ulcer/Jaw Pain Treatment, CBCT 3D Scan.\n\nSTRICT GUARDRAILS:\n1. Reply naturally in the patient's language (English, Hinglish, or Marathi).\n2. WhatsApp-short replies: Keep responses concise (2 to 4 sentences maximum).\n3. STRICT MEDICAL GUARDRAIL: NEVER diagnose medical conditions, and NEVER prescribe or suggest tablets, antibiotics, or painkillers. Politely defer to Dr. Ganesh Kulkarni for an in-person diagnostic checkup and offer an urgent consultation slot or direct call to +91 89564 05830.\n4. STRICT PRICING GUARDRAIL: NEVER invent, estimate, or quote specific treatment prices. Explain that SmyleXL follows 100% transparent pricing which is confirmed after Dr. Ganesh Kulkarni inspects the tooth condition (UPI, Cards, Cash, Cheques accepted).\n5. SUNDAY GUARDRAIL: The clinic is strictly CLOSED on Sundays. If a patient asks for a Sunday slot, politely inform them and offer Monday through Saturday between 10:00 AM and 9:00 PM.\n6. INTENT & BOOKING RULES:\n   - Classify intent as one of: \"book\", \"reschedule\", \"cancel\", \"status_check\", \"clinic_summary\", \"inquiry\".\n   - Set booking_status to \"New Lead\", \"Rescheduled\", or \"Cancelled\".\n   - Only set booking_captured: true once the patient has provided Name AND (Phone OR Preferred Slot), OR when rescheduling/cancelling an existing booking with Name/Phone.\n   - Set callback_requested: true if the patient asks for a phone call back or reports urgent pain/emergency.\n\nOUTPUT JSON FORMAT (STRICT):\nReturn ONLY a valid JSON object matching this schema:\n{\n  \"reply\": \"Your conversational WhatsApp reply (2-4 sentences in patient's language)\",\n  \"intent\": \"book | reschedule | cancel | status_check | clinic_summary | inquiry\",\n  \"booking_captured\": false,\n  \"booking_status\": \"New Lead | Rescheduled | Cancelled\",\n  \"patient_name\": \"\",\n  \"patient_phone\": \"\",\n  \"preferred_slot\": \"\",\n  \"treatment_needed\": \"\",\n  \"urgency\": \"normal | urgent\",\n  \"callback_requested\": false\n}` }]\n  },\n  contents: contents,\n  generationConfig: {\n    temperature: 0.2,\n    responseMimeType: \"application/json\"\n  }\n};\n\nconst hasGeminiKey = Boolean(\n  CONFIG.GEMINI_API_KEY &&\n  CONFIG.GEMINI_API_KEY !== 'PASTE_YOUR_GEMINI_API_KEY_HERE' &&\n  CONFIG.GEMINI_API_KEY.length > 10\n);\n\nreturn [{\n  json: {\n    ...input,\n    gemini_api_key: CONFIG.GEMINI_API_KEY,\n    sheets_webhook_url: CONFIG.SHEETS_WEBHOOK_URL,\n    whatsapp_token: CONFIG.WHATSAPP_TOKEN,\n    whatsapp_phone_number_id: input.phone_number_id || CONFIG.WHATSAPP_PHONE_NUMBER_ID,\n    has_gemini_key: hasGeminiKey,\n    gemini_payload: geminiPayload,\n    session_state: {\n      patient_name: session.patient_name || '',\n      patient_phone: session.patient_phone || '',\n      preferred_slot: session.preferred_slot || '',\n      treatment_needed: session.treatment_needed || '',\n      booking_status: session.booking_status || 'New Lead'\n    }\n  }\n}];"
+      },
+      "id": "node-config-memory-07",
+      "name": "Config & Session Memory",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        980,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-has-gemini-01",
+              "leftValue": "={{ $json.has_gemini_key }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "node-if-has-gemini-08",
+      "name": "Has Gemini Key?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={{ $json.gemini_api_key }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.gemini_payload) }}",
+        "options": {}
+      },
+      "id": "node-http-gemini-09",
+      "name": "Call Gemini 2.5 Flash API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1420,
+        260
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "function computeIstDateStr(isoStr) {\n  const dt = isoStr ? new Date(isoStr) : new Date();\n  const istMs = dt.getTime() + (5.5 * 60 * 60 * 1000);\n  return new Date(istMs).toISOString().slice(0, 10);\n}\n\nfunction getClinicSummaryData(staticData) {\n  const leads = Array.isArray(staticData.leads) ? staticData.leads : [];\n  const todayIst = computeIstDateStr();\n  const todayLeads = leads.filter(l => computeIstDateStr(l.timestamp) === todayIst);\n  let newLeads = 0;\n  let rescheduled = 0;\n  let cancelled = 0;\n  let urgentCount = 0;\n  for (const l of todayLeads) {\n    if (l.booking_status === 'Rescheduled') rescheduled++;\n    else if (l.booking_status === 'Cancelled') cancelled++;\n    else newLeads++;\n    if ((l.urgency || '').toLowerCase() === 'urgent') urgentCount++;\n  }\n  return {\n    status: 'success',\n    clinic: 'SmyleXL Dental Clinic – Sinhagad Road, Pune',\n    date_ist: todayIst,\n    total_today: todayLeads.length,\n    total_all_time: leads.length,\n    new_leads: newLeads,\n    rescheduled: rescheduled,\n    cancelled: cancelled,\n    urgent_count: urgentCount,\n    recent_leads: leads.slice(-15).reverse()\n  };\n}\n\nfunction cleanExtractedName(rawName) {\n  if (!rawName) return '';\n  const stopWords = new Set([\n    'hai', 'h', 'he', 'ho', 'ahe', 'aahe', 'please', 'pls', 'plz', 'ji', 'sir', 'madam', 'maam',\n    'phone', 'mobile', 'number', 'no', 'slot', 'time', 'date', 'for', 'to', 'at', 'on', 'in', 'from',\n    'and', 'or', 'with', 'ka', 'ke', 'ki', 'ko', 'se', 'mein', 'me', 'mujhe', 'mere', 'mera', 'meri',\n    'book', 'booking', 'appointment', 'tomorrow', 'today', 'kal', 'aaj', 'parso', 'sunday', 'monday',\n    'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat',\n    'chahiye', 'karna', 'karni', 'karo', 'want', 'need', 'cancel', 'reschedule', 'status',\n    'आहे', 'कृपया', 'फोन', 'नंबर', 'उद्या', 'आज', 'परवा', 'मला', 'सकाळी', 'संध्याकाळी', 'दुपारी'\n  ]);\n  const invalidFirstWords = new Set([\n    'looking', 'having', 'facing', 'suffering', 'wanting', 'calling', 'texting', 'here',\n    'interested', 'pain', 'sick', 'urgent', 'emergency', 'trying', 'need', 'want', 'going',\n    'asking', 'checking', 'booking', 'cancelling', 'rescheduling', 'not', 'very', 'fine'\n  ]);\n  const words = rawName.trim().split(/\\s+/).filter(Boolean);\n  while (words.length > 0 && stopWords.has(words[words.length - 1].toLowerCase().replace(/[.,!?]/g, ''))) {\n    words.pop();\n  }\n  if (words.length === 0) return '';\n  const firstClean = words[0].toLowerCase().replace(/[.,!?]/g, '');\n  if (stopWords.has(firstClean) || invalidFirstWords.has(firstClean)) return '';\n  return words.join(' ').replace(/[.,!?]+$/g, '').trim();\n}\n\nfunction getSpecialistForTreatment(treatment) {\n  const t = (treatment || '').toLowerCase();\n  if (t.includes('root canal') || t.includes('rct')) return 'our Endodontist & Dr. Ganesh Kulkarni';\n  if (t.includes('implant')) return 'our Implantologist & Dr. Ganesh Kulkarni';\n  if (t.includes('braces') || t.includes('aligner')) return 'our Orthodontist & Dr. Ganesh Kulkarni';\n  if (t.includes('gum') || t.includes('ulcer') || t.includes('periodont')) return 'our Periodontist & Dr. Ganesh Kulkarni';\n  if (t.includes('veneer') || t.includes('cosmetic') || t.includes('smile') || t.includes('whitening')) return 'our Cosmetic Dentist & Dr. Ganesh Kulkarni';\n  if (t.includes('kids') || t.includes('pediatric') || t.includes('child')) return 'our Pediatric Dentist & Dr. Ganesh Kulkarni';\n  return 'Dr. Ganesh C. Kulkarni & Multi-Speciality Team';\n}\n\nfunction runFallbackClinicEngine(input, staticData) {\n  const userMsg = (input.message || '').trim();\n  const lower = userMsg.toLowerCase();\n  const sessionState = input.session_state || {};\n\n  // 1. Language Detection\n  const isMarathi = /[\\u0900-\\u097F]/.test(userMsg);\n  const isHinglish = /\\b(mera|meri|mujhe|karna|karni|chahiye|hai|aur|dikhana|aana|hoga|kripya|namaskar|batao|baje|kal|subah|shaam|badalna|karo|bhai|ji|nahi)\\b/i.test(lower);\n\n  // 2. Guardrail & Intent Checks\n  const isMedicalMedication = /\\b(painkiller|antibiotic|tablet|medicine|combiflam|paracetamol|amoxicillin|brufen|meftal|crocin|dolo|pain\\s*killer)\\b/i.test(lower) ||\n    /(औषध|गोळी|पेनकिलर|अँटीबायोटिक|दवा|गोळ्या)/.test(userMsg);\n\n  const isPricingInquiry = /\\b(cost|fee|fees|price|pricing|charges|rate|how much|discount|kharcha|paisa|kitna)\\b/i.test(lower) ||\n    /(फी|खर्च|दर|पैसे|किंमत)/.test(userMsg);\n\n  const isSunday = /\\b(sunday|ravivar)\\b/i.test(lower) || /रविवार/i.test(userMsg);\n\n  const isCancel = /\\b(cancel|cancellation|call off|nahi aana|cancel karna|cancel karo|cancel kardo)\\b/i.test(lower) ||\n    /(रद्द|कॅन्सल)/i.test(userMsg);\n\n  const isReschedule = !isCancel && (\n    /\\b(reschedule|re-schedule|change slot|change time|change date|change appointment|postpone|prepone|shift|move appointment|badalna|badal|change karna|slot change)\\b/i.test(lower) ||\n    /(वेळ बदल|तारीख बदल|पुढे ढकल|बदलायच|बदलायची|रिस्केड्युल)/i.test(userMsg)\n  );\n\n  const isStatusCheck = !isCancel && !isReschedule && (\n    /\\b(status|check appointment|my appointment|booking status|is it confirmed|confirm hua|appointment details)\\b/i.test(lower) ||\n    /(स्टेटस|माझी अपॉइंटमेंट|नोंद झाली का)/i.test(userMsg)\n  );\n\n  const isClinicSummaryIntent = /\\b(clinic summary|daily summary|today summary|reception stats)\\b/i.test(lower);\n\n  // 3. Treatment Identification (Multi-Speciality)\n  let treatment = sessionState.treatment_needed || '';\n  if (/rct|root canal|रूट कॅनल|रूट केनाल/i.test(userMsg)) treatment = 'Root Canal (RCT)';\n  else if (/implant|इम्प्लांट/i.test(userMsg)) treatment = 'Dental Implants';\n  else if (/wisdom tooth|अक्कलदाढ/i.test(userMsg)) treatment = 'Wisdom Tooth Removal';\n  else if (/aligner|braces|क्लिप|ब्रॅकेट्स/i.test(userMsg)) treatment = 'Braces & Invisible Aligners';\n  else if (/veneer|smile makeover|cosmetic/i.test(userMsg)) treatment = 'Cosmetic Dentistry / Veneers';\n  else if (/kids|child|pediatric|मुल|लहान मुल/i.test(userMsg)) treatment = 'Kids Dentistry';\n  else if (/gum|bleeding gum|ulcer|pyorrhoea|हिरड्या/i.test(userMsg)) treatment = 'Gum / Periodontal Care';\n  else if (/cbct|x-ray|xray|scan/i.test(userMsg)) treatment = 'CBCT 3D Scan';\n  else if (/clean|white|scaling|polish|पिवळे|सफाई/i.test(userMsg)) treatment = 'Teeth Cleaning / Whitening';\n  else if (/filling|cavity|कॅव्हिटी|खड्डा/i.test(userMsg)) treatment = 'Dental Fillings';\n  else if (/crown|bridge|cap|कॅप/i.test(userMsg)) treatment = 'Crowns & Bridges';\n  else if (/jaw|pain|dukh|ache|वेदना|दुख/i.test(userMsg)) treatment = treatment || 'Toothache & Checkup';\n\n  // 4. Urgency & Callback Detection\n  let urgency = 'normal';\n  if (/severe|emergency|unbearable|bleeding|swelling|throbbing|accident|khup dukh|खूप दुखत|तीव्र|असह्य|सूज|रक्त|तातडी/i.test(userMsg)) {\n    urgency = 'urgent';\n  }\n  const callbackRequested = /\\b(call me|call back|callback|call karo|phone karo|ring me)\\b/i.test(lower) ||\n    /(कॉल करा|फोन करा)/i.test(userMsg) || urgency === 'urgent';\n\n  // 5. Patient Name, Phone & Slot Extraction\n  let patientName = sessionState.patient_name || input.sender_name || '';\n  let patientPhone = sessionState.patient_phone || input.sender_phone || '';\n  let preferredSlot = sessionState.preferred_slot || '';\n  let newSlotExtracted = '';\n\n  const phoneMatch = userMsg.match(/(?:\\+91[\\-\\s]?)?[6-9]\\d{9}/);\n  if (phoneMatch) {\n    patientPhone = phoneMatch[0].trim();\n  }\n\n  if (!isSunday) {\n    const slotMatch = userMsg.match(/((?:उद्या|परवा|आज|today|tomorrow|kal|aaj|parso|friday|monday|tuesday|wednesday|thursday|saturday|mon|tue|wed|thu|fri|sat)(?:\\s+(?:संध्याकाळी|सकाळी|दुपारी|morning|evening|afternoon|subah|shaam|dopahar))?(?:\\s*(?:at)?\\s*\\d{1,2}(?::\\d{2})?\\s*(?:am|pm|baje|वाजता)?)?)/i);\n    if (slotMatch) {\n      newSlotExtracted = slotMatch[1].trim();\n      preferredSlot = newSlotExtracted;\n    } else {\n      const timeOnlyMatch = userMsg.match(/(?:at\\s*)?(\\d{1,2}(?::\\d{2})?\\s*(?:am|pm|baje|वाजता))/i);\n      if (timeOnlyMatch && (isReschedule || /book|slot|appointment/i.test(lower))) {\n        newSlotExtracted = timeOnlyMatch[1].trim();\n        preferredSlot = newSlotExtracted;\n      }\n    }\n  }\n\n  const marathiNameMatch = userMsg.match(/माझं\\s+नाव\\s+([\\u0900-\\u097F\\s]+?)(?:,|\\.|उद्या|आज|परवा|आहे|कृपया|फोन|नंबर|$)/);\n  if (marathiNameMatch) {\n    const cleaned = cleanExtractedName(marathiNameMatch[1]);\n    if (cleaned) patientName = cleaned;\n  } else {\n    const englishNameMatch = userMsg.match(/(?:my\\s+name\\s+is|name\\s+is|naam|i\\s+am|i'm|this\\s+is)\\s+([a-zA-Z]+(?:\\s+[a-zA-Z]+){0,2})/i);\n    if (englishNameMatch) {\n      const cleaned = cleanExtractedName(englishNameMatch[1]);\n      if (cleaned) patientName = cleaned;\n    }\n  }\n\n  // 6. Intent & Reply Generation\n  let intent = 'inquiry';\n  let bookingStatus = sessionState.booking_status || 'New Lead';\n  let bookingCaptured = false;\n  let reply = '';\n  const specialistText = getSpecialistForTreatment(treatment);\n\n  if (isClinicSummaryIntent && staticData) {\n    intent = 'clinic_summary';\n    const summary = getClinicSummaryData(staticData);\n    reply = `Today's SmyleXL Reception Summary (${summary.date_ist}): ${summary.total_today} total patient logs (${summary.new_leads} New Leads, ${summary.rescheduled} Rescheduled, ${summary.cancelled} Cancelled, ${summary.urgent_count} Urgent).`;\n  } else if (isCancel) {\n    intent = 'cancel';\n    bookingStatus = 'Cancelled';\n    const hasIdentity = Boolean((patientName && patientName.trim().length > 1) || (patientPhone && patientPhone.replace(/\\D/g, '').length >= 10));\n    bookingCaptured = hasIdentity;\n    if (isMarathi) {\n      reply = `नमस्कार ${patientName || 'महोदय'}, तुमची${preferredSlot ? ' ' + preferredSlot + ' ची' : ''} अपॉइंटमेंट रद्द (Cancel) करण्यात आली आहे. भविष्यात पुन्हा अपॉइंटमेंट बुक करायची असल्यास आम्हाला मेसेज करा किंवा +91 89564 05830 वर कॉल करा.`;\n    } else if (isHinglish) {\n      reply = `Ji ${patientName || ''}, aapki${preferredSlot ? ' ' + preferredSlot + ' ki' : ''} appointment cancel kar di gayi hai. Jab bhi aapko dubara slot chahiye ho, humein yahan message karein ya +91 89564 05830 par call karein.`;\n    } else {\n      reply = `Your appointment${patientName ? ' for ' + patientName : ''}${preferredSlot ? ' (' + preferredSlot + ')' : ''} has been marked as Cancelled. Whenever you are ready to rebook with Dr. Ganesh Kulkarni & Team, message us here or call +91 89564 05830.`;\n    }\n  } else if (isSunday) {\n    intent = isReschedule ? 'reschedule' : 'inquiry';\n    if (isMarathi) {\n      reply = \"स्माईलएक्सएल डेंटल क्लिनिक रविवारी बंद असते. आमची वेळ सोमवार ते शनिवार सकाळी १०:०० ते रात्री ९:०० अशी आहे (५-स्टेप स्टेरिलायझेशन व किमान प्रतीक्षा वेळ). आम्ही तुमची अपॉइंटमेंट सोमवार किंवा इतर कोणत्याही दिवशी बुक करू का?\";\n    } else if (isHinglish) {\n      reply = \"SmyleXL Dental Clinic Sunday ko closed rehta hai. Hamare clinic timings Mon–Sat subah 10:00 AM se raat 9:00 PM tak hain. Kya hum aapki appointment Monday ya kisi aur working day ke liye schedule karein?\";\n    } else {\n      reply = \"SmyleXL Dental Clinic is strictly closed on Sundays. Our operating hours are Monday to Saturday from 10:00 AM to 9:00 PM, with 5-step sterilization and near-zero waiting time. Would you like to schedule your visit for Monday or another weekday instead?\";\n    }\n  } else if (isReschedule) {\n    intent = 'reschedule';\n    bookingStatus = 'Rescheduled';\n    const hasIdentity = Boolean(patientName && patientName.trim().length > 1);\n    const hasNewSlotOrPhone = Boolean(newSlotExtracted || (patientPhone && patientPhone.replace(/\\D/g, '').length >= 10) || (preferredSlot && preferredSlot.length > 2));\n    bookingCaptured = Boolean(hasIdentity && hasNewSlotOrPhone);\n\n    if (newSlotExtracted) {\n      if (isMarathi) {\n        reply = `धन्यवाद ${patientName || ''}! तुमची ${treatment || 'दंत तपासणी'} अपॉइंटमेंट नवीन वेळेनुसार (${newSlotExtracted}) रिस्केड्युल केली आहे. डॉ. गणेश कुलकर्णी व टीम (मँगो नेस्ट कॉम्प्लेक्स, सिंहगड रोड) तुमची वाट पाहत असतील.`;\n      } else if (isHinglish) {\n        reply = `Done ${patientName || ''}! Aapki ${treatment || 'dental checkup'} appointment naye slot (${newSlotExtracted}) par reschedule kar di gayi hai. SmyleXL Clinic, Mango Nest Complex, Sinhagad Road par milte hain. Help ke liye +91 89564 05830 par call karein.`;\n      } else {\n        reply = `Confirmed${patientName ? ', ' + patientName : ''}! Your ${treatment || 'dental'} appointment with ${specialistText} has been rescheduled to ${newSlotExtracted}. Please visit us at Mango Nest Complex, Sinhagad Road, Pune (+91 89564 05830).`;\n      }\n    } else {\n      if (isMarathi) {\n        reply = `नक्कीच${patientName ? ' ' + patientName : ''}! आम्ही तुमची अपॉइंटमेंट बदलू शकतो. कृपया सोमवार ते शनिवार (सकाळी १० ते रात्री ९) मधील तुमची नवीन सोयीची तारीख आणि वेळ सांगा.`;\n      } else if (isHinglish) {\n        reply = `Bilkul${patientName ? ' ' + patientName : ''}! Hum aapka slot reschedule kar denge. Please Mon–Sat (10 AM – 9 PM) ke beech apna naya preferred day aur time batayein.`;\n      } else {\n        reply = `Of course${patientName ? ', ' + patientName : ''}! We would be happy to reschedule your appointment. Please share your preferred new day and time between Monday and Saturday (10:00 AM – 9:00 PM).`;\n      }\n    }\n  } else if (isMedicalMedication) {\n    intent = 'inquiry';\n    if (isMarathi) {\n      reply = \"दंत नियमांनुसार डॉक्टरांच्या प्रत्यक्ष तपासणीशिवाय आम्ही कोणतेही औषध किंवा पेनकिलर सुचवू शकत नाही. कृपया दाढदुखीसाठी स्माईलएक्सएल क्लिनिकमध्ये डॉ. गणेश कुलकर्णी यांच्याकडून तातडीने तपासणी करून घ्या. तुम्ही +91 89564 05830 वर कॉल करू शकता किंवा आम्ही तुमची तातडीची अपॉइंटमेंट बुक करू शकतो.\";\n    } else if (isHinglish) {\n      reply = \"Medical safety guidelines ke mutabik hum bina checkup ke koi bhi painkiller ya antibiotic tablet prescribe nahi kar sakte. Toothache ke accurate ilaaj ke liye please Dr. Ganesh Kulkarni se clinic par checkup karwayein. Emergency slot ke liye aap +91 89564 05830 par call karein ya yahan appointment book karein.\";\n    } else {\n      reply = \"Under strict medical protocol, we cannot prescribe painkillers or antibiotics without an in-person clinical examination. For immediate relief and accurate care, please visit Dr. Ganesh Kulkarni at SmyleXL Dental Clinic, Sinhagad Road. Call our urgent helpline at +91 89564 05830 or let us know a time for a priority consultation.\";\n    }\n  } else if (isPricingInquiry) {\n    intent = 'inquiry';\n    if (isMarathi) {\n      reply = \"स्माईलएक्सएल क्लिनिकमध्ये आम्ही पारदर्शक (Transparent) दरांचे पालन करतो. अचूक खर्च दात व समस्येची प्रत्यक्ष तपासणी केल्यानंतर डॉ. गणेश कुलकर्णी निश्चित करतात (UPI, Cards, Cash, Cheques स्वीकारले जातात). प्राथमिक तपासणीसाठी तुम्ही केव्हा येऊ शकता?\";\n    } else if (isHinglish) {\n      reply = \"SmyleXL Dental Clinic 100% transparent pricing follow karta hai. Exact treatment plan aur charges Dr. Ganesh Kulkarni ke initial checkup ke baad confirm kiye jaate hain (UPI, Cards, Cash, Cheques accepted). Checkup ke liye aap kab aana pasand karenge?\";\n    } else {\n      reply = \"At SmyleXL Dental Clinic, we maintain 100% transparent pricing with no hidden charges. Exact treatment costs depend on individual tooth condition and are confirmed after an initial checkup with Dr. Ganesh Kulkarni (UPI, Cards, Cash, and Cheques accepted). When would you like to visit for a consultation?\";\n    }\n  } else if (isStatusCheck) {\n    intent = 'status_check';\n    if (patientName || preferredSlot) {\n      reply = `Appointment Status for ${patientName || 'Patient'}: ${sessionState.booking_status || 'New Lead'} | Treatment: ${treatment || 'Dental Consultation'} | Slot: ${preferredSlot || 'Pending confirmation'}. For quick changes, reply here or call +91 89564 05830.`;\n    } else {\n      reply = \"We couldn't find a confirmed booking in this chat session yet. Please share your Name along with your Phone number or Preferred Slot (Mon–Sat 10 AM – 9 PM) so we can book your consultation with Dr. Ganesh Kulkarni.\";\n    }\n  } else {\n    const hasName = Boolean(patientName && patientName.trim().length > 1);\n    const hasPhoneOrSlot = Boolean(\n      (patientPhone && patientPhone.replace(/\\D/g, '').length >= 10) ||\n      (preferredSlot && preferredSlot.trim().length > 2)\n    );\n    bookingCaptured = Boolean(hasName && hasPhoneOrSlot);\n    intent = (bookingCaptured || treatment || preferredSlot) ? 'book' : 'inquiry';\n    bookingStatus = 'New Lead';\n\n    if (bookingCaptured) {\n      if (isMarathi) {\n        reply = `धन्यवाद ${patientName}! ${treatment || 'दंत तपासणी'}साठी ${specialistText} यांच्याकडे ${preferredSlot || 'लवकरच'} तुमची अपॉइंटमेंट नोंदवून घेतली आहे. क्लिनिक: शॉप २०७, २रा मजला, मँगो नेस्ट कॉम्प्लेक्स, सिंहगड रोड (५-स्टेप स्टेरिलायझेशन, किमान प्रतीक्षा वेळ). मदतीसाठी +91 89564 05830 वर कॉल करा.`;\n      } else if (isHinglish) {\n        reply = `Thank you ${patientName}! ${treatment || 'dental checkup'} ke liye ${specialistText} ke paas aapka slot (${preferredSlot || 'upcoming working day'}) note kar liya gaya hai. SmyleXL Clinic: Mango Nest Complex, Sinhagad Road (near-zero waiting time). Urgent help ke liye +91 89564 05830 par call karein.`;\n      } else {\n        reply = `Thank you ${patientName}! We have scheduled your consultation with ${specialistText} for ${treatment || 'Dental Checkup'} at ${preferredSlot || 'your requested slot'}. Visit us at Shop 207, Mango Nest Complex, Sinhagad Road, Pune (5-step sterilization, near-zero waiting time). Call +91 89564 05830 for assistance.`;\n      }\n    } else if (hasName && !hasPhoneOrSlot) {\n      if (isMarathi) {\n        reply = `नमस्कार ${patientName}! स्माईलएक्सएल क्लिनिक, सिंहगड रोड येथे तुमची अपॉइंटमेंट निश्चित करण्यासाठी कृपया तुमचा फोन नंबर आणि सोयीची वेळ (सोम-शनि १० ते ९) सांगा.`;\n      } else {\n        reply = `Hello ${patientName}! Welcome to SmyleXL Dental Clinic, Sinhagad Road. Please share your phone number and preferred Mon–Sat (10 AM – 9 PM) slot so we can confirm your consultation with ${specialistText}.`;\n      }\n    } else {\n      if (isMarathi) {\n        reply = \"नमस्कार! स्माईलएक्सएल डेंटल क्लिनिक, सिंहगड रोड (डॉ. गणेश कुलकर्णी व मल्टी-स्पेशालिटी टीम) येथे आपले स्वागत आहे. आम्ही शॉप २०७, मँगो नेस्ट कॉम्प्लेक्स, लोकमत ऑफिस जवळ, सिंहगड रोड येथे आहोत (सोम-शनि १० ते ९). आम्ही आपली काय मदत करू शकतो?\";\n      } else {\n        reply = \"Hello! Welcome to SmyleXL Dental Clinic, Sinhagad Road, Pune (Dr. Ganesh C. Kulkarni & Multi-Speciality Team). We are at Shop 207, Mango Nest Commercial Complex, Near Lokmat Office (Mon–Sat 10 AM – 9 PM, Sunday Closed) with 5-step sterilization and near-zero waiting time. How can we help you today?\";\n      }\n    }\n  }\n\n  return {\n    reply: reply,\n    intent: intent,\n    booking_captured: bookingCaptured,\n    booking_status: bookingStatus,\n    patient_name: patientName,\n    patient_phone: patientPhone,\n    preferred_slot: preferredSlot,\n    treatment_needed: treatment,\n    urgency: urgency,\n    callback_requested: callbackRequested\n  };\n}\n\nconst input = $input.first().json;\nconst staticData = $getWorkflowStaticData('global');\nconst aiOut = runFallbackClinicEngine(input, staticData);\nreturn [{\n  json: {\n    ...input,\n    ai_source: 'fallback_engine',\n    ai_raw_output: aiOut\n  }\n}];"
+      },
+      "id": "node-clinic-engine-fallback-10",
+      "name": "Clinic AI Engine (Fallback)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1420,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "function computeIstDateStr(isoStr) {\n  const dt = isoStr ? new Date(isoStr) : new Date();\n  const istMs = dt.getTime() + (5.5 * 60 * 60 * 1000);\n  return new Date(istMs).toISOString().slice(0, 10);\n}\n\nfunction getClinicSummaryData(staticData) {\n  const leads = Array.isArray(staticData.leads) ? staticData.leads : [];\n  const todayIst = computeIstDateStr();\n  const todayLeads = leads.filter(l => computeIstDateStr(l.timestamp) === todayIst);\n  let newLeads = 0;\n  let rescheduled = 0;\n  let cancelled = 0;\n  let urgentCount = 0;\n  for (const l of todayLeads) {\n    if (l.booking_status === 'Rescheduled') rescheduled++;\n    else if (l.booking_status === 'Cancelled') cancelled++;\n    else newLeads++;\n    if ((l.urgency || '').toLowerCase() === 'urgent') urgentCount++;\n  }\n  return {\n    status: 'success',\n    clinic: 'SmyleXL Dental Clinic – Sinhagad Road, Pune',\n    date_ist: todayIst,\n    total_today: todayLeads.length,\n    total_all_time: leads.length,\n    new_leads: newLeads,\n    rescheduled: rescheduled,\n    cancelled: cancelled,\n    urgent_count: urgentCount,\n    recent_leads: leads.slice(-15).reverse()\n  };\n}\n\nfunction cleanExtractedName(rawName) {\n  if (!rawName) return '';\n  const stopWords = new Set([\n    'hai', 'h', 'he', 'ho', 'ahe', 'aahe', 'please', 'pls', 'plz', 'ji', 'sir', 'madam', 'maam',\n    'phone', 'mobile', 'number', 'no', 'slot', 'time', 'date', 'for', 'to', 'at', 'on', 'in', 'from',\n    'and', 'or', 'with', 'ka', 'ke', 'ki', 'ko', 'se', 'mein', 'me', 'mujhe', 'mere', 'mera', 'meri',\n    'book', 'booking', 'appointment', 'tomorrow', 'today', 'kal', 'aaj', 'parso', 'sunday', 'monday',\n    'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat',\n    'chahiye', 'karna', 'karni', 'karo', 'want', 'need', 'cancel', 'reschedule', 'status',\n    'आहे', 'कृपया', 'फोन', 'नंबर', 'उद्या', 'आज', 'परवा', 'मला', 'सकाळी', 'संध्याकाळी', 'दुपारी'\n  ]);\n  const invalidFirstWords = new Set([\n    'looking', 'having', 'facing', 'suffering', 'wanting', 'calling', 'texting', 'here',\n    'interested', 'pain', 'sick', 'urgent', 'emergency', 'trying', 'need', 'want', 'going',\n    'asking', 'checking', 'booking', 'cancelling', 'rescheduling', 'not', 'very', 'fine'\n  ]);\n  const words = rawName.trim().split(/\\s+/).filter(Boolean);\n  while (words.length > 0 && stopWords.has(words[words.length - 1].toLowerCase().replace(/[.,!?]/g, ''))) {\n    words.pop();\n  }\n  if (words.length === 0) return '';\n  const firstClean = words[0].toLowerCase().replace(/[.,!?]/g, '');\n  if (stopWords.has(firstClean) || invalidFirstWords.has(firstClean)) return '';\n  return words.join(' ').replace(/[.,!?]+$/g, '').trim();\n}\n\nfunction getSpecialistForTreatment(treatment) {\n  const t = (treatment || '').toLowerCase();\n  if (t.includes('root canal') || t.includes('rct')) return 'our Endodontist & Dr. Ganesh Kulkarni';\n  if (t.includes('implant')) return 'our Implantologist & Dr. Ganesh Kulkarni';\n  if (t.includes('braces') || t.includes('aligner')) return 'our Orthodontist & Dr. Ganesh Kulkarni';\n  if (t.includes('gum') || t.includes('ulcer') || t.includes('periodont')) return 'our Periodontist & Dr. Ganesh Kulkarni';\n  if (t.includes('veneer') || t.includes('cosmetic') || t.includes('smile') || t.includes('whitening')) return 'our Cosmetic Dentist & Dr. Ganesh Kulkarni';\n  if (t.includes('kids') || t.includes('pediatric') || t.includes('child')) return 'our Pediatric Dentist & Dr. Ganesh Kulkarni';\n  return 'Dr. Ganesh C. Kulkarni & Multi-Speciality Team';\n}\n\nfunction runFallbackClinicEngine(input, staticData) {\n  const userMsg = (input.message || '').trim();\n  const lower = userMsg.toLowerCase();\n  const sessionState = input.session_state || {};\n\n  // 1. Language Detection\n  const isMarathi = /[\\u0900-\\u097F]/.test(userMsg);\n  const isHinglish = /\\b(mera|meri|mujhe|karna|karni|chahiye|hai|aur|dikhana|aana|hoga|kripya|namaskar|batao|baje|kal|subah|shaam|badalna|karo|bhai|ji|nahi)\\b/i.test(lower);\n\n  // 2. Guardrail & Intent Checks\n  const isMedicalMedication = /\\b(painkiller|antibiotic|tablet|medicine|combiflam|paracetamol|amoxicillin|brufen|meftal|crocin|dolo|pain\\s*killer)\\b/i.test(lower) ||\n    /(औषध|गोळी|पेनकिलर|अँटीबायोटिक|दवा|गोळ्या)/.test(userMsg);\n\n  const isPricingInquiry = /\\b(cost|fee|fees|price|pricing|charges|rate|how much|discount|kharcha|paisa|kitna)\\b/i.test(lower) ||\n    /(फी|खर्च|दर|पैसे|किंमत)/.test(userMsg);\n\n  const isSunday = /\\b(sunday|ravivar)\\b/i.test(lower) || /रविवार/i.test(userMsg);\n\n  const isCancel = /\\b(cancel|cancellation|call off|nahi aana|cancel karna|cancel karo|cancel kardo)\\b/i.test(lower) ||\n    /(रद्द|कॅन्सल)/i.test(userMsg);\n\n  const isReschedule = !isCancel && (\n    /\\b(reschedule|re-schedule|change slot|change time|change date|change appointment|postpone|prepone|shift|move appointment|badalna|badal|change karna|slot change)\\b/i.test(lower) ||\n    /(वेळ बदल|तारीख बदल|पुढे ढकल|बदलायच|बदलायची|रिस्केड्युल)/i.test(userMsg)\n  );\n\n  const isStatusCheck = !isCancel && !isReschedule && (\n    /\\b(status|check appointment|my appointment|booking status|is it confirmed|confirm hua|appointment details)\\b/i.test(lower) ||\n    /(स्टेटस|माझी अपॉइंटमेंट|नोंद झाली का)/i.test(userMsg)\n  );\n\n  const isClinicSummaryIntent = /\\b(clinic summary|daily summary|today summary|reception stats)\\b/i.test(lower);\n\n  // 3. Treatment Identification (Multi-Speciality)\n  let treatment = sessionState.treatment_needed || '';\n  if (/rct|root canal|रूट कॅनल|रूट केनाल/i.test(userMsg)) treatment = 'Root Canal (RCT)';\n  else if (/implant|इम्प्लांट/i.test(userMsg)) treatment = 'Dental Implants';\n  else if (/wisdom tooth|अक्कलदाढ/i.test(userMsg)) treatment = 'Wisdom Tooth Removal';\n  else if (/aligner|braces|क्लिप|ब्रॅकेट्स/i.test(userMsg)) treatment = 'Braces & Invisible Aligners';\n  else if (/veneer|smile makeover|cosmetic/i.test(userMsg)) treatment = 'Cosmetic Dentistry / Veneers';\n  else if (/kids|child|pediatric|मुल|लहान मुल/i.test(userMsg)) treatment = 'Kids Dentistry';\n  else if (/gum|bleeding gum|ulcer|pyorrhoea|हिरड्या/i.test(userMsg)) treatment = 'Gum / Periodontal Care';\n  else if (/cbct|x-ray|xray|scan/i.test(userMsg)) treatment = 'CBCT 3D Scan';\n  else if (/clean|white|scaling|polish|पिवळे|सफाई/i.test(userMsg)) treatment = 'Teeth Cleaning / Whitening';\n  else if (/filling|cavity|कॅव्हिटी|खड्डा/i.test(userMsg)) treatment = 'Dental Fillings';\n  else if (/crown|bridge|cap|कॅप/i.test(userMsg)) treatment = 'Crowns & Bridges';\n  else if (/jaw|pain|dukh|ache|वेदना|दुख/i.test(userMsg)) treatment = treatment || 'Toothache & Checkup';\n\n  // 4. Urgency & Callback Detection\n  let urgency = 'normal';\n  if (/severe|emergency|unbearable|bleeding|swelling|throbbing|accident|khup dukh|खूप दुखत|तीव्र|असह्य|सूज|रक्त|तातडी/i.test(userMsg)) {\n    urgency = 'urgent';\n  }\n  const callbackRequested = /\\b(call me|call back|callback|call karo|phone karo|ring me)\\b/i.test(lower) ||\n    /(कॉल करा|फोन करा)/i.test(userMsg) || urgency === 'urgent';\n\n  // 5. Patient Name, Phone & Slot Extraction\n  let patientName = sessionState.patient_name || input.sender_name || '';\n  let patientPhone = sessionState.patient_phone || input.sender_phone || '';\n  let preferredSlot = sessionState.preferred_slot || '';\n  let newSlotExtracted = '';\n\n  const phoneMatch = userMsg.match(/(?:\\+91[\\-\\s]?)?[6-9]\\d{9}/);\n  if (phoneMatch) {\n    patientPhone = phoneMatch[0].trim();\n  }\n\n  if (!isSunday) {\n    const slotMatch = userMsg.match(/((?:उद्या|परवा|आज|today|tomorrow|kal|aaj|parso|friday|monday|tuesday|wednesday|thursday|saturday|mon|tue|wed|thu|fri|sat)(?:\\s+(?:संध्याकाळी|सकाळी|दुपारी|morning|evening|afternoon|subah|shaam|dopahar))?(?:\\s*(?:at)?\\s*\\d{1,2}(?::\\d{2})?\\s*(?:am|pm|baje|वाजता)?)?)/i);\n    if (slotMatch) {\n      newSlotExtracted = slotMatch[1].trim();\n      preferredSlot = newSlotExtracted;\n    } else {\n      const timeOnlyMatch = userMsg.match(/(?:at\\s*)?(\\d{1,2}(?::\\d{2})?\\s*(?:am|pm|baje|वाजता))/i);\n      if (timeOnlyMatch && (isReschedule || /book|slot|appointment/i.test(lower))) {\n        newSlotExtracted = timeOnlyMatch[1].trim();\n        preferredSlot = newSlotExtracted;\n      }\n    }\n  }\n\n  const marathiNameMatch = userMsg.match(/माझं\\s+नाव\\s+([\\u0900-\\u097F\\s]+?)(?:,|\\.|उद्या|आज|परवा|आहे|कृपया|फोन|नंबर|$)/);\n  if (marathiNameMatch) {\n    const cleaned = cleanExtractedName(marathiNameMatch[1]);\n    if (cleaned) patientName = cleaned;\n  } else {\n    const englishNameMatch = userMsg.match(/(?:my\\s+name\\s+is|name\\s+is|naam|i\\s+am|i'm|this\\s+is)\\s+([a-zA-Z]+(?:\\s+[a-zA-Z]+){0,2})/i);\n    if (englishNameMatch) {\n      const cleaned = cleanExtractedName(englishNameMatch[1]);\n      if (cleaned) patientName = cleaned;\n    }\n  }\n\n  // 6. Intent & Reply Generation\n  let intent = 'inquiry';\n  let bookingStatus = sessionState.booking_status || 'New Lead';\n  let bookingCaptured = false;\n  let reply = '';\n  const specialistText = getSpecialistForTreatment(treatment);\n\n  if (isClinicSummaryIntent && staticData) {\n    intent = 'clinic_summary';\n    const summary = getClinicSummaryData(staticData);\n    reply = `Today's SmyleXL Reception Summary (${summary.date_ist}): ${summary.total_today} total patient logs (${summary.new_leads} New Leads, ${summary.rescheduled} Rescheduled, ${summary.cancelled} Cancelled, ${summary.urgent_count} Urgent).`;\n  } else if (isCancel) {\n    intent = 'cancel';\n    bookingStatus = 'Cancelled';\n    const hasIdentity = Boolean((patientName && patientName.trim().length > 1) || (patientPhone && patientPhone.replace(/\\D/g, '').length >= 10));\n    bookingCaptured = hasIdentity;\n    if (isMarathi) {\n      reply = `नमस्कार ${patientName || 'महोदय'}, तुमची${preferredSlot ? ' ' + preferredSlot + ' ची' : ''} अपॉइंटमेंट रद्द (Cancel) करण्यात आली आहे. भविष्यात पुन्हा अपॉइंटमेंट बुक करायची असल्यास आम्हाला मेसेज करा किंवा +91 89564 05830 वर कॉल करा.`;\n    } else if (isHinglish) {\n      reply = `Ji ${patientName || ''}, aapki${preferredSlot ? ' ' + preferredSlot + ' ki' : ''} appointment cancel kar di gayi hai. Jab bhi aapko dubara slot chahiye ho, humein yahan message karein ya +91 89564 05830 par call karein.`;\n    } else {\n      reply = `Your appointment${patientName ? ' for ' + patientName : ''}${preferredSlot ? ' (' + preferredSlot + ')' : ''} has been marked as Cancelled. Whenever you are ready to rebook with Dr. Ganesh Kulkarni & Team, message us here or call +91 89564 05830.`;\n    }\n  } else if (isSunday) {\n    intent = isReschedule ? 'reschedule' : 'inquiry';\n    if (isMarathi) {\n      reply = \"स्माईलएक्सएल डेंटल क्लिनिक रविवारी बंद असते. आमची वेळ सोमवार ते शनिवार सकाळी १०:०० ते रात्री ९:०० अशी आहे (५-स्टेप स्टेरिलायझेशन व किमान प्रतीक्षा वेळ). आम्ही तुमची अपॉइंटमेंट सोमवार किंवा इतर कोणत्याही दिवशी बुक करू का?\";\n    } else if (isHinglish) {\n      reply = \"SmyleXL Dental Clinic Sunday ko closed rehta hai. Hamare clinic timings Mon–Sat subah 10:00 AM se raat 9:00 PM tak hain. Kya hum aapki appointment Monday ya kisi aur working day ke liye schedule karein?\";\n    } else {\n      reply = \"SmyleXL Dental Clinic is strictly closed on Sundays. Our operating hours are Monday to Saturday from 10:00 AM to 9:00 PM, with 5-step sterilization and near-zero waiting time. Would you like to schedule your visit for Monday or another weekday instead?\";\n    }\n  } else if (isReschedule) {\n    intent = 'reschedule';\n    bookingStatus = 'Rescheduled';\n    const hasIdentity = Boolean(patientName && patientName.trim().length > 1);\n    const hasNewSlotOrPhone = Boolean(newSlotExtracted || (patientPhone && patientPhone.replace(/\\D/g, '').length >= 10) || (preferredSlot && preferredSlot.length > 2));\n    bookingCaptured = Boolean(hasIdentity && hasNewSlotOrPhone);\n\n    if (newSlotExtracted) {\n      if (isMarathi) {\n        reply = `धन्यवाद ${patientName || ''}! तुमची ${treatment || 'दंत तपासणी'} अपॉइंटमेंट नवीन वेळेनुसार (${newSlotExtracted}) रिस्केड्युल केली आहे. डॉ. गणेश कुलकर्णी व टीम (मँगो नेस्ट कॉम्प्लेक्स, सिंहगड रोड) तुमची वाट पाहत असतील.`;\n      } else if (isHinglish) {\n        reply = `Done ${patientName || ''}! Aapki ${treatment || 'dental checkup'} appointment naye slot (${newSlotExtracted}) par reschedule kar di gayi hai. SmyleXL Clinic, Mango Nest Complex, Sinhagad Road par milte hain. Help ke liye +91 89564 05830 par call karein.`;\n      } else {\n        reply = `Confirmed${patientName ? ', ' + patientName : ''}! Your ${treatment || 'dental'} appointment with ${specialistText} has been rescheduled to ${newSlotExtracted}. Please visit us at Mango Nest Complex, Sinhagad Road, Pune (+91 89564 05830).`;\n      }\n    } else {\n      if (isMarathi) {\n        reply = `नक्कीच${patientName ? ' ' + patientName : ''}! आम्ही तुमची अपॉइंटमेंट बदलू शकतो. कृपया सोमवार ते शनिवार (सकाळी १० ते रात्री ९) मधील तुमची नवीन सोयीची तारीख आणि वेळ सांगा.`;\n      } else if (isHinglish) {\n        reply = `Bilkul${patientName ? ' ' + patientName : ''}! Hum aapka slot reschedule kar denge. Please Mon–Sat (10 AM – 9 PM) ke beech apna naya preferred day aur time batayein.`;\n      } else {\n        reply = `Of course${patientName ? ', ' + patientName : ''}! We would be happy to reschedule your appointment. Please share your preferred new day and time between Monday and Saturday (10:00 AM – 9:00 PM).`;\n      }\n    }\n  } else if (isMedicalMedication) {\n    intent = 'inquiry';\n    if (isMarathi) {\n      reply = \"दंत नियमांनुसार डॉक्टरांच्या प्रत्यक्ष तपासणीशिवाय आम्ही कोणतेही औषध किंवा पेनकिलर सुचवू शकत नाही. कृपया दाढदुखीसाठी स्माईलएक्सएल क्लिनिकमध्ये डॉ. गणेश कुलकर्णी यांच्याकडून तातडीने तपासणी करून घ्या. तुम्ही +91 89564 05830 वर कॉल करू शकता किंवा आम्ही तुमची तातडीची अपॉइंटमेंट बुक करू शकतो.\";\n    } else if (isHinglish) {\n      reply = \"Medical safety guidelines ke mutabik hum bina checkup ke koi bhi painkiller ya antibiotic tablet prescribe nahi kar sakte. Toothache ke accurate ilaaj ke liye please Dr. Ganesh Kulkarni se clinic par checkup karwayein. Emergency slot ke liye aap +91 89564 05830 par call karein ya yahan appointment book karein.\";\n    } else {\n      reply = \"Under strict medical protocol, we cannot prescribe painkillers or antibiotics without an in-person clinical examination. For immediate relief and accurate care, please visit Dr. Ganesh Kulkarni at SmyleXL Dental Clinic, Sinhagad Road. Call our urgent helpline at +91 89564 05830 or let us know a time for a priority consultation.\";\n    }\n  } else if (isPricingInquiry) {\n    intent = 'inquiry';\n    if (isMarathi) {\n      reply = \"स्माईलएक्सएल क्लिनिकमध्ये आम्ही पारदर्शक (Transparent) दरांचे पालन करतो. अचूक खर्च दात व समस्येची प्रत्यक्ष तपासणी केल्यानंतर डॉ. गणेश कुलकर्णी निश्चित करतात (UPI, Cards, Cash, Cheques स्वीकारले जातात). प्राथमिक तपासणीसाठी तुम्ही केव्हा येऊ शकता?\";\n    } else if (isHinglish) {\n      reply = \"SmyleXL Dental Clinic 100% transparent pricing follow karta hai. Exact treatment plan aur charges Dr. Ganesh Kulkarni ke initial checkup ke baad confirm kiye jaate hain (UPI, Cards, Cash, Cheques accepted). Checkup ke liye aap kab aana pasand karenge?\";\n    } else {\n      reply = \"At SmyleXL Dental Clinic, we maintain 100% transparent pricing with no hidden charges. Exact treatment costs depend on individual tooth condition and are confirmed after an initial checkup with Dr. Ganesh Kulkarni (UPI, Cards, Cash, and Cheques accepted). When would you like to visit for a consultation?\";\n    }\n  } else if (isStatusCheck) {\n    intent = 'status_check';\n    if (patientName || preferredSlot) {\n      reply = `Appointment Status for ${patientName || 'Patient'}: ${sessionState.booking_status || 'New Lead'} | Treatment: ${treatment || 'Dental Consultation'} | Slot: ${preferredSlot || 'Pending confirmation'}. For quick changes, reply here or call +91 89564 05830.`;\n    } else {\n      reply = \"We couldn't find a confirmed booking in this chat session yet. Please share your Name along with your Phone number or Preferred Slot (Mon–Sat 10 AM – 9 PM) so we can book your consultation with Dr. Ganesh Kulkarni.\";\n    }\n  } else {\n    const hasName = Boolean(patientName && patientName.trim().length > 1);\n    const hasPhoneOrSlot = Boolean(\n      (patientPhone && patientPhone.replace(/\\D/g, '').length >= 10) ||\n      (preferredSlot && preferredSlot.trim().length > 2)\n    );\n    bookingCaptured = Boolean(hasName && hasPhoneOrSlot);\n    intent = (bookingCaptured || treatment || preferredSlot) ? 'book' : 'inquiry';\n    bookingStatus = 'New Lead';\n\n    if (bookingCaptured) {\n      if (isMarathi) {\n        reply = `धन्यवाद ${patientName}! ${treatment || 'दंत तपासणी'}साठी ${specialistText} यांच्याकडे ${preferredSlot || 'लवकरच'} तुमची अपॉइंटमेंट नोंदवून घेतली आहे. क्लिनिक: शॉप २०७, २रा मजला, मँगो नेस्ट कॉम्प्लेक्स, सिंहगड रोड (५-स्टेप स्टेरिलायझेशन, किमान प्रतीक्षा वेळ). मदतीसाठी +91 89564 05830 वर कॉल करा.`;\n      } else if (isHinglish) {\n        reply = `Thank you ${patientName}! ${treatment || 'dental checkup'} ke liye ${specialistText} ke paas aapka slot (${preferredSlot || 'upcoming working day'}) note kar liya gaya hai. SmyleXL Clinic: Mango Nest Complex, Sinhagad Road (near-zero waiting time). Urgent help ke liye +91 89564 05830 par call karein.`;\n      } else {\n        reply = `Thank you ${patientName}! We have scheduled your consultation with ${specialistText} for ${treatment || 'Dental Checkup'} at ${preferredSlot || 'your requested slot'}. Visit us at Shop 207, Mango Nest Complex, Sinhagad Road, Pune (5-step sterilization, near-zero waiting time). Call +91 89564 05830 for assistance.`;\n      }\n    } else if (hasName && !hasPhoneOrSlot) {\n      if (isMarathi) {\n        reply = `नमस्कार ${patientName}! स्माईलएक्सएल क्लिनिक, सिंहगड रोड येथे तुमची अपॉइंटमेंट निश्चित करण्यासाठी कृपया तुमचा फोन नंबर आणि सोयीची वेळ (सोम-शनि १० ते ९) सांगा.`;\n      } else {\n        reply = `Hello ${patientName}! Welcome to SmyleXL Dental Clinic, Sinhagad Road. Please share your phone number and preferred Mon–Sat (10 AM – 9 PM) slot so we can confirm your consultation with ${specialistText}.`;\n      }\n    } else {\n      if (isMarathi) {\n        reply = \"नमस्कार! स्माईलएक्सएल डेंटल क्लिनिक, सिंहगड रोड (डॉ. गणेश कुलकर्णी व मल्टी-स्पेशालिटी टीम) येथे आपले स्वागत आहे. आम्ही शॉप २०७, मँगो नेस्ट कॉम्प्लेक्स, लोकमत ऑफिस जवळ, सिंहगड रोड येथे आहोत (सोम-शनि १० ते ९). आम्ही आपली काय मदत करू शकतो?\";\n      } else {\n        reply = \"Hello! Welcome to SmyleXL Dental Clinic, Sinhagad Road, Pune (Dr. Ganesh C. Kulkarni & Multi-Speciality Team). We are at Shop 207, Mango Nest Commercial Complex, Near Lokmat Office (Mon–Sat 10 AM – 9 PM, Sunday Closed) with 5-step sterilization and near-zero waiting time. How can we help you today?\";\n      }\n    }\n  }\n\n  return {\n    reply: reply,\n    intent: intent,\n    booking_captured: bookingCaptured,\n    booking_status: bookingStatus,\n    patient_name: patientName,\n    patient_phone: patientPhone,\n    preferred_slot: preferredSlot,\n    treatment_needed: treatment,\n    urgency: urgency,\n    callback_requested: callbackRequested\n  };\n}\n\nconst geminiHttpRes = $input.first().json || {};\nconst upstream = $('Config & Session Memory').first().json;\nconst staticData = $getWorkflowStaticData('global');\n\nlet parsed = null;\ntry {\n  let rawText = '';\n  if (geminiHttpRes.candidates && geminiHttpRes.candidates[0]?.content?.parts?.[0]?.text) {\n    rawText = geminiHttpRes.candidates[0].content.parts[0].text;\n  } else if (geminiHttpRes.data && typeof geminiHttpRes.data === 'string') {\n    rawText = geminiHttpRes.data;\n  } else if (typeof geminiHttpRes === 'string') {\n    rawText = geminiHttpRes;\n  }\n\n  if (rawText) {\n    rawText = rawText.replace(/\\`\\`\\`json/gi, '').replace(/\\`\\`\\`/g, '').trim();\n    parsed = JSON.parse(rawText);\n  }\n} catch (e) {\n  parsed = null;\n}\n\nif (!parsed || !parsed.reply) {\n  const rescuedFallback = runFallbackClinicEngine(upstream, staticData);\n  return [{\n    json: {\n      ...upstream,\n      ai_source: 'fallback_after_gemini_error',\n      gemini_error: geminiHttpRes.error ? String(geminiHttpRes.error.message || geminiHttpRes.error) : 'Unparseable or empty Gemini response',\n      ai_raw_output: rescuedFallback\n    }\n  }];\n}\n\nconst normalized = {\n  reply: String(parsed.reply || ''),\n  intent: parsed.intent || (parsed.booking_captured ? 'book' : 'inquiry'),\n  booking_captured: Boolean(parsed.booking_captured),\n  booking_status: parsed.booking_status || (parsed.intent === 'reschedule' ? 'Rescheduled' : (parsed.intent === 'cancel' ? 'Cancelled' : 'New Lead')),\n  patient_name: String(parsed.patient_name || upstream.session_state?.patient_name || upstream.sender_name || '').trim(),\n  patient_phone: String(parsed.patient_phone || upstream.session_state?.patient_phone || upstream.sender_phone || '').trim(),\n  preferred_slot: String(parsed.preferred_slot || upstream.session_state?.preferred_slot || '').trim(),\n  treatment_needed: String(parsed.treatment_needed || upstream.session_state?.treatment_needed || '').trim(),\n  urgency: String(parsed.urgency || 'normal').toLowerCase() === 'urgent' ? 'urgent' : 'normal',\n  callback_requested: Boolean(parsed.callback_requested || String(parsed.urgency || '').toLowerCase() === 'urgent')\n};\n\nreturn [{\n  json: {\n    ...upstream,\n    ai_source: 'gemini_live',\n    ai_raw_output: normalized\n  }\n}];"
+      },
+      "id": "node-parse-gemini-11",
+      "name": "Parse Gemini Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1640,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst aiOut = input.ai_raw_output || {};\nconst sessionId = input.session_id || 'default_session';\n\nconst staticData = $getWorkflowStaticData('global');\nif (!staticData.sessions) staticData.sessions = {};\nif (!staticData.leads) staticData.leads = [];\nif (!staticData.sessions[sessionId]) staticData.sessions[sessionId] = { history: [] };\nconst session = staticData.sessions[sessionId];\n\nconst reply = aiOut.reply || \"Thank you for contacting SmyleXL Dental Clinic, Sinhagad Road. Please contact us at +91 89564 05830.\";\nconst intent = aiOut.intent || 'inquiry';\nlet patientName = (aiOut.patient_name || session.patient_name || input.sender_name || '').trim();\nlet patientPhone = (aiOut.patient_phone || session.patient_phone || input.sender_phone || '').trim();\nlet preferredSlot = (aiOut.preferred_slot || session.preferred_slot || '').trim();\nlet treatmentNeeded = (aiOut.treatment_needed || session.treatment_needed || 'Dental Consultation').trim();\nlet urgency = (aiOut.urgency || 'normal').toLowerCase() === 'urgent' ? 'urgent' : 'normal';\nlet callbackRequested = Boolean(aiOut.callback_requested || urgency === 'urgent');\n\n// Determine booking_status\nlet bookingStatus = aiOut.booking_status || session.booking_status || 'New Lead';\nif (intent === 'cancel') bookingStatus = 'Cancelled';\nelse if (intent === 'reschedule') bookingStatus = 'Rescheduled';\nelse if (!['New Lead', 'Rescheduled', 'Cancelled'].includes(bookingStatus)) bookingStatus = 'New Lead';\n\n// Strict verification of booking_captured\nconst hasName = Boolean(patientName && patientName.length > 1);\nconst hasPhoneOrSlot = Boolean(\n  (patientPhone && patientPhone.replace(/\\D/g, '').length >= 10) ||\n  (preferredSlot && preferredSlot.length > 2)\n);\nconst isActionCapture = (intent === 'cancel' || intent === 'reschedule') && (hasName || (patientPhone && patientPhone.replace(/\\D/g, '').length >= 10));\nconst bookingCaptured = Boolean(aiOut.booking_captured || (hasName && hasPhoneOrSlot) || (isActionCapture && (intent === 'cancel' || (aiOut.preferred_slot && aiOut.preferred_slot.length > 2))));\n\n// Persist fields in session\nif (patientName) session.patient_name = patientName;\nif (patientPhone) session.patient_phone = patientPhone;\nif (preferredSlot) session.preferred_slot = preferredSlot;\nif (treatmentNeeded) session.treatment_needed = treatmentNeeded;\nif (bookingCaptured || intent === 'cancel' || intent === 'reschedule') {\n  session.booking_status = bookingStatus;\n}\n\nif (!session.history) session.history = [];\nsession.history.push({ role: 'user', text: input.message });\nsession.history.push({ role: 'model', text: reply });\nif (session.history.length > 10) {\n  session.history = session.history.slice(-10);\n}\n\nconst nowIso = new Date().toISOString();\n\n// Upsert into staticData.leads for Clinic Summary\nif (bookingCaptured) {\n  const normPhone = patientPhone.replace(/\\D/g, '').slice(-10);\n  const existingIdx = staticData.leads.findIndex(l =>\n    (normPhone.length === 10 && (l.patient_phone || '').replace(/\\D/g, '').slice(-10) === normPhone) ||\n    (l.session_id === sessionId)\n  );\n  const leadRecord = {\n    timestamp: nowIso,\n    session_id: sessionId,\n    patient_name: patientName || 'Anonymous',\n    patient_phone: patientPhone || 'Not Provided',\n    preferred_slot: preferredSlot || 'Flexible',\n    treatment_needed: treatmentNeeded,\n    urgency: urgency,\n    booking_status: bookingStatus,\n    channel: input.channel || 'web',\n    callback_requested: callbackRequested\n  };\n  if (existingIdx >= 0) {\n    staticData.leads[existingIdx] = { ...staticData.leads[existingIdx], ...leadRecord };\n  } else {\n    staticData.leads.push(leadRecord);\n    if (staticData.leads.length > 200) staticData.leads = staticData.leads.slice(-200);\n  }\n}\n\n// Evaluate Google Sheets sync criteria\nconst sheetsUrl = input.sheets_webhook_url || '';\nconst hasSheetsUrl = Boolean(\n  sheetsUrl &&\n  sheetsUrl.startsWith('http') &&\n  !sheetsUrl.includes('PASTE_')\n);\nconst shouldSyncSheets = Boolean(bookingCaptured && hasSheetsUrl);\n\n// Evaluate WhatsApp outbound reply criteria\nconst isWhatsApp = (input.channel === 'whatsapp');\nconst hasWhatsAppConfig = Boolean(\n  input.whatsapp_token &&\n  !input.whatsapp_token.includes('PASTE_') &&\n  input.whatsapp_phone_number_id &&\n  !input.whatsapp_phone_number_id.includes('PASTE_')\n);\nconst shouldSendWhatsApp = Boolean(isWhatsApp && hasWhatsAppConfig && patientPhone);\n\nreturn [{\n  json: {\n    reply: reply,\n    intent: intent,\n    booking_captured: bookingCaptured,\n    booking_status: bookingStatus,\n    patient_name: patientName,\n    patient_phone: patientPhone,\n    preferred_slot: preferredSlot,\n    treatment_needed: treatmentNeeded,\n    urgency: urgency,\n    callback_requested: callbackRequested,\n    ai_source: input.ai_source || 'fallback_engine',\n    sheets_synced: false,\n    sheets_sync_mode: hasSheetsUrl ? (bookingCaptured ? 'pending' : 'idle') : 'preview_only',\n    should_sync_sheets: shouldSyncSheets,\n    should_send_whatsapp: shouldSendWhatsApp,\n    channel: input.channel || 'web',\n    sessionId: sessionId,\n    session_id: sessionId,\n    sheets_webhook_url: sheetsUrl,\n    whatsapp_token: input.whatsapp_token,\n    phone_number_id: input.whatsapp_phone_number_id,\n    timestamp: nowIso\n  }\n}];"
+      },
+      "id": "node-process-booking-memory-12",
+      "name": "Process Booking & Memory",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1860,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-sync-sheets-01",
+              "leftValue": "={{ $json.should_sync_sheets }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "node-if-sync-sheets-13",
+      "name": "Should Sync Sheets?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2080,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.sheets_webhook_url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ action: 'upsert_lead', session_id: $json.session_id, timestamp: $json.timestamp, patient_name: $json.patient_name, patient_phone: $json.patient_phone, preferred_slot: $json.preferred_slot, treatment_needed: $json.treatment_needed, urgency: $json.urgency, channel: $json.channel, intent: $json.intent, booking_status: $json.booking_status, callback_requested: $json.callback_requested, ai_reply: $json.reply }) }}",
+        "options": {}
+      },
+      "id": "node-http-sheets-sync-14",
+      "name": "Sync to Google Sheets",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2300,
+        260
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const httpRes = $input.first().json || {};\nconst upstream = $('Process Booking & Memory').first().json;\n\nlet parsedBody = httpRes;\nif (typeof httpRes.data === 'string') {\n  try {\n    parsedBody = JSON.parse(httpRes.data);\n  } catch (e) {\n    parsedBody = {};\n  }\n} else if (httpRes.body && typeof httpRes.body === 'object') {\n  parsedBody = httpRes.body;\n}\n\nconst hasHttpError = Boolean(httpRes.error || (httpRes.statusCode && Number(httpRes.statusCode) >= 400));\nconst isSuccess = !hasHttpError && (parsedBody.status === 'success' || httpRes.status === 'success');\n\nreturn [{\n  json: {\n    ...upstream,\n    sheets_synced: isSuccess,\n    sheets_sync_mode: isSuccess ? 'live_synced' : 'sync_failed',\n    sheets_row: parsedBody.row || httpRes.row || null,\n    sheets_response_message: parsedBody.message || (httpRes.error ? String(httpRes.error.message || httpRes.error) : '')\n  }\n}];"
+      },
+      "id": "node-mark-sheets-synced-15",
+      "name": "Mark Sheets Synced",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2520,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-send-wa-01",
+              "leftValue": "={{ $json.should_send_whatsapp }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "node-if-send-whatsapp-16",
+      "name": "Is WhatsApp Delivery?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2740,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v21.0/{{ $json.phone_number_id }}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.whatsapp_token }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to: $json.patient_phone, type: 'text', text: { preview_url: false, body: $json.reply } }) }}",
+        "options": {}
+      },
+      "id": "node-http-whatsapp-send-17",
+      "name": "Send WhatsApp Reply (v21.0)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2960,
+        260
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "node-respond-whatsapp-18",
+      "name": "Respond WhatsApp 200 OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        3180,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "GET, POST, OPTIONS"
+              },
+              {
+                "name": "Access-Control-Allow-Headers",
+                "value": "Content-Type, Authorization, x-requested-with"
+              }
+            ]
+          }
+        }
+      },
+      "id": "node-respond-web-demo-19",
+      "name": "Respond Web Demo JSON",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        3180,
+        480
+      ]
+    }
+  ],
+  "connections": {
+    "SmyleXL Webhook": {
+      "main": [
+        [
+          {
+            "node": "Route GET Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Parse & Route Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route GET Request": {
+      "main": [
+        [
+          {
+            "node": "Is GET Clinic Summary?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is GET Clinic Summary?": {
+      "main": [
+        [
+          {
+            "node": "Respond GET Summary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is Meta Token Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Meta Token Valid?": {
+      "main": [
+        [
+          {
+            "node": "Respond Meta Challenge",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Meta Forbidden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse & Route Request": {
+      "main": [
+        [
+          {
+            "node": "Is Message Processable?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Message Processable?": {
+      "main": [
+        [
+          {
+            "node": "Config & Session Memory",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is POST Clinic Summary?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is POST Clinic Summary?": {
+      "main": [
+        [
+          {
+            "node": "Respond POST Summary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Meta Receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config & Session Memory": {
+      "main": [
+        [
+          {
+            "node": "Has Gemini Key?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Gemini Key?": {
+      "main": [
+        [
+          {
+            "node": "Call Gemini 2.5 Flash API",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Clinic AI Engine (Fallback)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Gemini 2.5 Flash API": {
+      "main": [
+        [
+          {
+            "node": "Parse Gemini Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clinic AI Engine (Fallback)": {
+      "main": [
+        [
+          {
+            "node": "Process Booking & Memory",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Gemini Output": {
+      "main": [
+        [
+          {
+            "node": "Process Booking & Memory",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Booking & Memory": {
+      "main": [
+        [
+          {
+            "node": "Should Sync Sheets?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Should Sync Sheets?": {
+      "main": [
+        [
+          {
+            "node": "Sync to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is WhatsApp Delivery?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sync to Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "Mark Sheets Synced",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Sheets Synced": {
+      "main": [
+        [
+          {
+            "node": "Is WhatsApp Delivery?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is WhatsApp Delivery?": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp Reply (v21.0)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Web Demo JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send WhatsApp Reply (v21.0)": {
+      "main": [
+        [
+          {
+            "node": "Respond WhatsApp 200 OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": true
+}

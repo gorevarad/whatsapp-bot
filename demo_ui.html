@@ -1,0 +1,1603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SmyleXL Dental Clinic – AI Receptionist & Lead Sync</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Segoe+UI:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --wa-bg: #0b141a;
+      --wa-panel-bg: #111b21;
+      --wa-header-bg: #202c33;
+      --wa-chat-bg: #0c1317;
+      --wa-teal: #00a884;
+      --wa-teal-hover: #02906f;
+      --wa-outgoing: #005c4b;
+      --wa-incoming: #202c33;
+      --wa-text-primary: #e9edef;
+      --wa-text-secondary: #8696a0;
+      --wa-text-muted: #667781;
+      --wa-border: #222d34;
+      --wa-input-bg: #2a3942;
+      --wa-blue-tick: #53bdeb;
+      --sheets-green: #0f9d58;
+      --sheets-bg: #16241d;
+      --urgent-red: #ef4444;
+      --urgent-bg: rgba(239, 68, 68, 0.15);
+      --success-green: #10b981;
+      --success-bg: rgba(16, 185, 129, 0.15);
+      --font-family: 'Segoe UI', 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-family);
+      background-color: var(--wa-bg);
+      color: var(--wa-text-primary);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top Global Header */
+    header.global-banner {
+      background: linear-gradient(90deg, #182229 0%, #1f2c34 100%);
+      border-bottom: 1px solid var(--wa-border);
+      padding: 10px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+      z-index: 10;
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-badge {
+      background: var(--wa-teal);
+      color: #111b21;
+      font-weight: 700;
+      font-size: 11px;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 4px;
+      letter-spacing: 0.5px;
+    }
+
+    .brand-title h1 {
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--wa-text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-title span.sub {
+      font-size: 13px;
+      color: var(--wa-text-secondary);
+      font-weight: 400;
+    }
+
+    .banner-actions {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .endpoint-pill {
+      display: flex;
+      align-items: center;
+      background: #111b21;
+      border: 1px solid var(--wa-border);
+      border-radius: 20px;
+      padding: 4px 12px;
+      font-size: 12px;
+      color: var(--wa-text-secondary);
+      gap: 8px;
+    }
+
+    .endpoint-pill input {
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--wa-teal);
+      font-family: monospace;
+      font-size: 12px;
+      width: 250px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--success-green);
+      box-shadow: 0 0 8px var(--success-green);
+    }
+
+    .btn-action {
+      background: #2a3942;
+      color: var(--wa-text-primary);
+      border: 1px solid var(--wa-border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+
+    .btn-action:hover {
+      background: #374751;
+      border-color: var(--wa-teal);
+    }
+
+    .btn-action.primary {
+      background: var(--wa-teal);
+      color: #111b21;
+      font-weight: 600;
+      border: none;
+    }
+
+    .btn-action.primary:hover {
+      background: var(--wa-teal-hover);
+    }
+
+    /* Main Container (Split Screen) */
+    .app-container {
+      display: grid;
+      grid-template-columns: 58% 42%;
+      height: calc(100vh - 54px);
+      overflow: hidden;
+    }
+
+    /* Left Side: WhatsApp Interface */
+    .whatsapp-container {
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--wa-border);
+      background: var(--wa-chat-bg);
+      position: relative;
+      height: 100%;
+    }
+
+    .whatsapp-header {
+      background: var(--wa-header-bg);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--wa-border);
+      flex-shrink: 0;
+    }
+
+    .clinic-profile {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .avatar-wrapper {
+      position: relative;
+    }
+
+    .clinic-avatar {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #00a884 0%, #005c4b 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+    }
+
+    .online-indicator {
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      width: 12px;
+      height: 12px;
+      background: #00a884;
+      border: 2px solid var(--wa-header-bg);
+      border-radius: 50%;
+    }
+
+    .clinic-info h2 {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--wa-text-primary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .verified-icon {
+      color: #00a884;
+      font-size: 14px;
+    }
+
+    .clinic-info p {
+      font-size: 12px;
+      color: var(--wa-text-secondary);
+    }
+
+    .header-icons {
+      display: flex;
+      gap: 18px;
+      color: var(--wa-text-secondary);
+      font-size: 18px;
+    }
+
+    /* 1-Click Interactive Test Chips Bar */
+    .chips-bar {
+      background: #182229;
+      padding: 8px 16px;
+      border-bottom: 1px solid var(--wa-border);
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      flex-shrink: 0;
+      scrollbar-width: thin;
+    }
+
+    .chips-bar::-webkit-scrollbar {
+      height: 4px;
+    }
+
+    .chips-bar::-webkit-scrollbar-thumb {
+      background: #2a3942;
+      border-radius: 4px;
+    }
+
+    .chip-btn {
+      background: #202c33;
+      border: 1px solid #374248;
+      color: var(--wa-text-primary);
+      padding: 6px 12px;
+      border-radius: 16px;
+      font-size: 12px;
+      white-space: nowrap;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+      font-family: inherit;
+    }
+
+    .chip-btn:hover {
+      background: #2a3942;
+      border-color: var(--wa-teal);
+      transform: translateY(-1px);
+    }
+
+    .chip-btn.urgent-chip:hover {
+      border-color: var(--urgent-red);
+    }
+
+    .chip-btn.marathi-chip {
+      border-color: #f59e0b;
+    }
+
+    .chip-btn.marathi-chip:hover {
+      background: rgba(245, 158, 11, 0.15);
+    }
+
+    /* Chat Messages Window */
+    .chat-messages {
+      flex: 1;
+      padding: 16px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 0);
+      background-size: 20px 20px;
+    }
+
+    .chat-messages::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .chat-messages::-webkit-scrollbar-thumb {
+      background: #2a3942;
+      border-radius: 6px;
+    }
+
+    .date-divider {
+      align-self: center;
+      background: #182229;
+      color: var(--wa-text-secondary);
+      font-size: 11px;
+      padding: 4px 12px;
+      border-radius: 8px;
+      margin: 4px 0 8px 0;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .message-row {
+      display: flex;
+      width: 100%;
+    }
+
+    .message-row.incoming {
+      justify-content: flex-start;
+    }
+
+    .message-row.outgoing {
+      justify-content: flex-end;
+    }
+
+    .message-bubble {
+      max-width: 78%;
+      padding: 8px 12px 6px 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      line-height: 1.45;
+      position: relative;
+      word-wrap: break-word;
+      white-space: pre-wrap;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.3);
+    }
+
+    .message-row.incoming .message-bubble {
+      background: var(--wa-incoming);
+      color: var(--wa-text-primary);
+      border-top-left-radius: 0;
+    }
+
+    .message-row.outgoing .message-bubble {
+      background: var(--wa-outgoing);
+      color: var(--wa-text-primary);
+      border-top-right-radius: 0;
+    }
+
+    .message-meta {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 4px;
+      margin-top: 4px;
+      font-size: 11px;
+      color: var(--wa-text-secondary);
+    }
+
+    .blue-ticks {
+      color: var(--wa-blue-tick);
+      font-weight: bold;
+    }
+
+    /* Typing Indicator */
+    .typing-bubble {
+      background: var(--wa-incoming);
+      padding: 8px 14px;
+      border-radius: 8px;
+      border-top-left-radius: 0;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      width: fit-content;
+    }
+
+    .typing-dot {
+      width: 6px;
+      height: 6px;
+      background: var(--wa-text-secondary);
+      border-radius: 50%;
+      animation: pulse 1.4s infinite ease-in-out both;
+    }
+
+    .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+    .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+
+    @keyframes pulse {
+      0%, 80%, 100% { transform: scale(0); opacity: 0.4; }
+      40% { transform: scale(1); opacity: 1; }
+    }
+
+    /* Chat Input Bar */
+    .chat-input-bar {
+      background: var(--wa-header-bg);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-top: 1px solid var(--wa-border);
+      flex-shrink: 0;
+    }
+
+    .input-icon-btn {
+      background: transparent;
+      border: none;
+      color: var(--wa-text-secondary);
+      font-size: 20px;
+      cursor: pointer;
+      padding: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .input-icon-btn:hover {
+      color: var(--wa-text-primary);
+    }
+
+    .chat-input-wrapper {
+      flex: 1;
+      background: var(--wa-input-bg);
+      border-radius: 8px;
+      padding: 9px 14px;
+      display: flex;
+      align-items: center;
+    }
+
+    .chat-input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--wa-text-primary);
+      font-size: 14px;
+      font-family: inherit;
+    }
+
+    .chat-input::placeholder {
+      color: var(--wa-text-muted);
+    }
+
+    .send-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: var(--wa-teal);
+      border: none;
+      color: #111b21;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 18px;
+      transition: all 0.2s ease;
+      flex-shrink: 0;
+    }
+
+    .send-btn:hover {
+      background: var(--wa-teal-hover);
+      transform: scale(1.05);
+    }
+
+    /* Right Side: Google Sheets CRM Live Panel */
+    .crm-container {
+      background: #111b21;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      overflow-y: auto;
+      border-left: 1px solid var(--wa-border);
+    }
+
+    .crm-header {
+      background: linear-gradient(135deg, #16241d 0%, #111b21 100%);
+      padding: 16px 20px;
+      border-bottom: 1px solid #1e3a2b;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .crm-header-title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .sheets-icon-badge {
+      width: 38px;
+      height: 38px;
+      background: #0f9d58;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      font-size: 20px;
+      box-shadow: 0 2px 8px rgba(15, 157, 88, 0.4);
+    }
+
+    .crm-header-title h2 {
+      font-size: 16px;
+      font-weight: 600;
+      color: #e9edef;
+    }
+
+    .crm-header-title p {
+      font-size: 12px;
+      color: #8696a0;
+    }
+
+    .crm-body {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      flex: 1;
+    }
+
+    /* Loom Pitch Teleprompter Card */
+    .loom-pitch-card {
+      background: linear-gradient(135deg, #1c2730 0%, #152026 100%);
+      border: 1px solid #2a3942;
+      border-left: 4px solid #3b82f6;
+      border-radius: 8px;
+      padding: 12px 16px;
+    }
+
+    .loom-pitch-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .loom-pitch-header h3 {
+      font-size: 13px;
+      font-weight: 600;
+      color: #93c5fd;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .loom-pitch-content {
+      margin-top: 10px;
+      font-size: 12px;
+      line-height: 1.5;
+      color: #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .loom-pitch-content strong {
+      color: #f1f5f9;
+    }
+
+    /* Live Sync Status Banner */
+    .sync-status-card {
+      background: #182229;
+      border: 1px solid var(--wa-border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: all 0.3s ease;
+    }
+
+    .sync-status-card.captured {
+      background: rgba(16, 185, 129, 0.1);
+      border-color: #10b981;
+    }
+
+    .sync-status-card.captured.preview-only {
+      background: rgba(245, 158, 11, 0.08);
+      border-color: #f59e0b;
+    }
+
+    .sync-status-card.captured.preview-only .sync-status-icon {
+      background: #f59e0b;
+      color: #111b21;
+      animation: none;
+    }
+
+    .status-badge-pill.preview {
+      background: rgba(245, 158, 11, 0.2);
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+    }
+
+    .tag-pill.status-new {
+      background: rgba(16, 185, 129, 0.2);
+      color: #10b981;
+    }
+
+    .tag-pill.status-rescheduled {
+      background: rgba(245, 158, 11, 0.2);
+      color: #fbbf24;
+    }
+
+    .tag-pill.status-cancelled {
+      background: rgba(239, 68, 68, 0.2);
+      color: #f87171;
+    }
+
+    /* Daily Clinic Summary Drawer */
+    .summary-drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: flex-end;
+      z-index: 100;
+    }
+
+    .summary-drawer-backdrop.open {
+      display: flex;
+    }
+
+    .summary-drawer {
+      width: 440px;
+      max-width: 95vw;
+      height: 100%;
+      background: #111b21;
+      border-left: 1px solid var(--wa-border);
+      display: flex;
+      flex-direction: column;
+      padding: 20px;
+      gap: 16px;
+      overflow-y: auto;
+      box-shadow: -8px 0 24px rgba(0, 0, 0, 0.5);
+    }
+
+    .summary-drawer-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--wa-border);
+      padding-bottom: 12px;
+    }
+
+    .summary-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .summary-kpi-card {
+      background: #182229;
+      border: 1px solid var(--wa-border);
+      border-radius: 8px;
+      padding: 12px;
+    }
+
+    .summary-kpi-card .kpi-label {
+      font-size: 11px;
+      color: var(--wa-text-secondary);
+      text-transform: uppercase;
+    }
+
+    .summary-kpi-card .kpi-value {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--wa-teal);
+      margin-top: 4px;
+    }
+
+    .sync-status-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .sync-status-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: #2a3942;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+    }
+
+    .sync-status-card.captured .sync-status-icon {
+      background: #10b981;
+      color: #ffffff;
+      animation: pulse-ring 2s infinite;
+    }
+
+    @keyframes pulse-ring {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+      70% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+
+    .sync-status-text h4 {
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .sync-status-text p {
+      font-size: 11px;
+      color: var(--wa-text-secondary);
+    }
+
+    .status-badge-pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .status-badge-pill.waiting {
+      background: rgba(245, 158, 11, 0.15);
+      color: #f59e0b;
+      border: 1px solid rgba(245, 158, 11, 0.3);
+    }
+
+    .status-badge-pill.synced {
+      background: rgba(16, 185, 129, 0.2);
+      color: #10b981;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+
+    /* Structured Extraction Card */
+    .lead-card {
+      background: #182229;
+      border: 1px solid var(--wa-border);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .lead-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #243138;
+    }
+
+    .lead-card-header h3 {
+      font-size: 13px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--wa-text-secondary);
+    }
+
+    .urgency-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 4px;
+    }
+
+    .urgency-badge.normal {
+      background: rgba(59, 130, 246, 0.15);
+      color: #60a5fa;
+    }
+
+    .urgency-badge.urgent {
+      background: var(--urgent-bg);
+      color: var(--urgent-red);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+
+    .lead-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .lead-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .lead-field.full {
+      grid-column: span 2;
+    }
+
+    .field-label {
+      font-size: 11px;
+      color: var(--wa-text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    .field-value {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--wa-text-primary);
+      background: #111b21;
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid #243138;
+      min-height: 18px;
+      word-break: break-all;
+    }
+
+    .field-value.highlight {
+      color: var(--wa-teal);
+    }
+
+    /* Google Sheets Live Mock Table */
+    .sheets-table-container {
+      background: #182229;
+      border: 1px solid var(--wa-border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .sheets-table-title {
+      background: #1f2c34;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--wa-border);
+    }
+
+    .sheets-table-title h3 {
+      font-size: 12px;
+      font-weight: 600;
+      color: #94a3b8;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .table-wrapper {
+      max-height: 220px;
+      overflow-y: auto;
+    }
+
+    table.sheets-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+      text-align: left;
+    }
+
+    table.sheets-table th {
+      background: #16241d;
+      color: #6ee7b7;
+      font-weight: 600;
+      padding: 8px 10px;
+      border-bottom: 1px solid #234232;
+      position: sticky;
+      top: 0;
+      white-space: nowrap;
+    }
+
+    table.sheets-table td {
+      padding: 8px 10px;
+      border-bottom: 1px solid #222d34;
+      color: #cbd5e1;
+      white-space: nowrap;
+    }
+
+    table.sheets-table tr:hover {
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    table.sheets-table tr.new-row {
+      animation: flash-green 1.5s ease-out;
+    }
+
+    @keyframes flash-green {
+      0% { background: rgba(16, 185, 129, 0.4); }
+      100% { background: transparent; }
+    }
+
+    .tag-pill {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+
+    .tag-pill.urgent-tag {
+      background: rgba(239, 68, 68, 0.2);
+      color: #ef4444;
+    }
+
+    .tag-pill.normal-tag {
+      background: rgba(16, 185, 129, 0.2);
+      color: #10b981;
+    }
+
+    /* Clinic Footer Info */
+    .clinic-footer-card {
+      margin-top: auto;
+      background: #141f26;
+      border: 1px solid #243138;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 11px;
+      color: var(--wa-text-secondary);
+      line-height: 1.4;
+    }
+
+    .clinic-footer-card strong {
+      color: var(--wa-text-primary);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Global Header -->
+  <header class="global-banner">
+    <div class="brand-title">
+      <div class="brand-badge">₹0/Mo STACK</div>
+      <h1>SmyleXL Dental Clinic <span class="sub">• Sinhagad Road, Pune</span></h1>
+    </div>
+
+    <div class="banner-actions">
+      <div class="endpoint-pill" title="Local n8n Webhook URL">
+        <div class="status-dot"></div>
+        <span>Webhook:</span>
+        <input type="text" id="webhookUrlInput" value="http://localhost:5678/webhook/smylexl-sinhagad">
+      </div>
+      <button class="btn-action" onclick="openDailySummary()" title="View Daily Reception Summary">
+        📋 Daily Summary
+      </button>
+      <button class="btn-action" onclick="resetSession()" title="Clear chat and reset static memory">
+        🔄 Reset Session
+      </button>
+    </div>
+  </header>
+
+  <!-- Split Screen Layout -->
+  <div class="app-container">
+
+    <!-- LEFT COLUMN: Dark WhatsApp Web View -->
+    <section class="whatsapp-container">
+      
+      <!-- WhatsApp Top Header -->
+      <div class="whatsapp-header">
+        <div class="clinic-profile">
+          <div class="avatar-wrapper">
+            <div class="clinic-avatar">🦷</div>
+            <div class="online-indicator"></div>
+          </div>
+          <div class="clinic-info">
+            <h2>SmyleXL Dental – Sinhagad Rd <span class="verified-icon">✔</span></h2>
+            <p>Dr. Ganesh C. Kulkarni & Team • Online (Mon–Sat 10am–9pm)</p>
+          </div>
+        </div>
+        <div class="header-icons">
+          <span>📞</span>
+          <span>🔍</span>
+          <span>⋮</span>
+        </div>
+      </div>
+
+      <!-- 1-Click Interactive Test Chips Bar -->
+      <div class="chips-bar">
+        <button class="chip-btn" onclick="sendTestChip('Location & Sunday')">
+          📍 Location & Sunday
+        </button>
+        <button class="chip-btn marathi-chip" onclick="sendTestChip('Marathi RCT')">
+          🦷 मराठी RCT Booking
+        </button>
+        <button class="chip-btn urgent-chip" onclick="sendTestChip('Medical Guardrail')">
+          🚨 Medical Guardrail Test
+        </button>
+        <button class="chip-btn" onclick="sendTestChip('Pricing')">
+          💰 Transparent Pricing
+        </button>
+        <button class="chip-btn" onclick="sendTestChip('Hinglish Booking')">
+          📅 Hinglish Lead Capture
+        </button>
+        <button class="chip-btn" onclick="sendTestChip('Reschedule')">
+          🔄 Reschedule Slot
+        </button>
+        <button class="chip-btn urgent-chip" onclick="sendTestChip('Cancel')">
+          ❌ Cancel Appt
+        </button>
+      </div>
+
+      <!-- Chat Messages Container -->
+      <div class="chat-messages" id="chatContainer">
+        <div class="date-divider">TODAY</div>
+
+        <!-- Initial AI Welcome Message -->
+        <div class="message-row incoming">
+          <div class="message-bubble">
+            Hello! Welcome to <strong>SmyleXL Dental Clinic – Sinhagad Road, Pune</strong> (Dr. Ganesh C. Kulkarni & Multi-Speciality Team).<br><br>
+            We are located at <strong>Shop No. 207, 2nd Floor, Mango Nest Commercial Complex</strong> (Mon–Sat 10:00 AM – 9:00 PM, Sunday Closed).<br><br>
+            How can we help you today? You can chat with us in <strong>English, Hinglish, or मराठी</strong>.
+            <div class="message-meta">
+              <span>10:00 AM</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Chat Input Area -->
+      <div class="chat-input-bar">
+        <button class="input-icon-btn" title="Emoji">😊</button>
+        <button class="input-icon-btn" title="Attach">📎</button>
+        <div class="chat-input-wrapper">
+          <input 
+            type="text" 
+            id="userMessageInput" 
+            class="chat-input" 
+            placeholder="Type a message in English, Hinglish, or मराठी..."
+            onkeydown="handleInputKey(event)"
+          >
+        </div>
+        <button class="send-btn" onclick="sendMessage()" title="Send">
+          ➤
+        </button>
+      </div>
+
+    </section>
+
+    <!-- RIGHT COLUMN: Google Sheets CRM & Live Lead Sync -->
+    <section class="crm-container">
+      
+      <!-- CRM Header -->
+      <div class="crm-header">
+        <div class="crm-header-title">
+          <div class="sheets-icon-badge">📊</div>
+          <div>
+            <h2>Google Sheets CRM Live Sync</h2>
+            <p>Auto-logged via free Google Apps Script Webhook</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="crm-body">
+
+        <!-- 35-Second Loom Pitch Teleprompter Card -->
+        <div class="loom-pitch-card">
+          <div class="loom-pitch-header" onclick="togglePitchScript()">
+            <h3>🎙️ 35-Second Loom Pitch Script <span id="pitchToggleIcon">▼</span></h3>
+          </div>
+          <div class="loom-pitch-content" id="pitchScriptContent">
+            <div><strong>1. Intro (0-8s):</strong> "Here is our 24/7 AI Receptionist for SmyleXL Dental Clinic on Sinhagad Road, running at ₹0/month subscription."</div>
+            <div><strong>2. Guardrails (8-22s):</strong> "Click Marathi RCT or Medical Guardrail — watch it speak natural Marathi, enforce Sunday closures, and strictly refuse to prescribe medications."</div>
+            <div><strong>3. Lead Sync (22-35s):</strong> "Notice this right panel: the moment Name + Slot are given, it extracts the structured lead and auto-logs directly to Google Sheets!"</div>
+          </div>
+        </div>
+
+        <!-- Live Sync Status Banner -->
+        <div class="sync-status-card" id="syncStatusCard">
+          <div class="sync-status-left">
+            <div class="sync-status-icon" id="syncStatusIcon">⏳</div>
+            <div class="sync-status-text">
+              <h4 id="syncStatusTitle">Waiting for patient details...</h4>
+              <p id="syncStatusSubtitle">Send patient name & phone or slot to trigger sync</p>
+            </div>
+          </div>
+          <div class="status-badge-pill waiting" id="syncStatusBadge">IDLE</div>
+        </div>
+
+        <!-- Structured Lead Extraction Card -->
+        <div class="lead-card">
+          <div class="lead-card-header">
+            <h3>Structured Lead Extraction</h3>
+            <span class="urgency-badge normal" id="leadUrgencyBadge">NORMAL</span>
+          </div>
+
+          <div class="lead-grid">
+            <div class="lead-field">
+              <span class="field-label">Patient Name</span>
+              <div class="field-value" id="cardPatientName">—</div>
+            </div>
+
+            <div class="lead-field">
+              <span class="field-label">Phone Number</span>
+              <div class="field-value" id="cardPatientPhone">—</div>
+            </div>
+
+            <div class="lead-field">
+              <span class="field-label">Preferred Slot</span>
+              <div class="field-value" id="cardPreferredSlot">—</div>
+            </div>
+
+            <div class="lead-field">
+              <span class="field-label">Treatment Needed</span>
+              <div class="field-value highlight" id="cardTreatment">—</div>
+            </div>
+
+            <div class="lead-field full">
+              <span class="field-label">Lead Status & Intent</span>
+              <div class="field-value" id="cardBookingStatus" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <span id="cardBookingStatusText">Awaiting booking details</span>
+                <span class="tag-pill status-new" id="cardRowStatusPill" style="display:none;">NEW LEAD</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Google Sheets Mock Live Table -->
+        <div class="sheets-table-container">
+          <div class="sheets-table-title">
+            <h3>📄 Live Google Sheet: "SmyleXL Dental Leads"</h3>
+            <span style="font-size: 11px; color: #10b981; font-weight: 600;">● Active</span>
+          </div>
+          <div class="table-wrapper">
+            <table class="sheets-table">
+              <thead>
+                <tr>
+                  <th>Timestamp</th>
+                  <th>Patient Name</th>
+                  <th>Phone</th>
+                  <th>Slot</th>
+                  <th>Treatment</th>
+                  <th>Urgency</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="sheetsTableBody">
+                <!-- Dynamically populated rows -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Clinic Verified Ground Truth Card -->
+        <div class="clinic-footer-card">
+          <strong>Clinic Ground Truth:</strong> Shop 207, Mango Nest Complex, Sinhagad Rd, Vadgaon Khurd, Pune 411068.<br>
+          <strong>Helpline / Urgent:</strong> +91 89564 05830 | <strong>Dentist:</strong> Dr. Ganesh C. Kulkarni & Multi-Speciality Team.
+        </div>
+
+      </div>
+
+    </section>
+
+  </div>
+
+  <!-- Daily Clinic Summary Drawer -->
+  <div class="summary-drawer-backdrop" id="summaryDrawerBackdrop" onclick="if(event.target===this) closeDailySummary()">
+    <div class="summary-drawer">
+      <div class="summary-drawer-header">
+        <div>
+          <h2 style="font-size:16px;color:#e9edef;">📋 Daily Reception Summary</h2>
+          <p id="summaryDateLabel" style="font-size:12px;color:#8696a0;">Today (IST)</p>
+        </div>
+        <button class="btn-action" onclick="closeDailySummary()">✕ Close</button>
+      </div>
+
+      <div class="summary-kpi-grid">
+        <div class="summary-kpi-card">
+          <div class="kpi-label">Total Leads Today</div>
+          <div class="kpi-value" id="kpiTotalToday">0</div>
+        </div>
+        <div class="summary-kpi-card">
+          <div class="kpi-label">New Leads</div>
+          <div class="kpi-value" id="kpiNewLeads" style="color:#10b981;">0</div>
+        </div>
+        <div class="summary-kpi-card">
+          <div class="kpi-label">Rescheduled</div>
+          <div class="kpi-value" id="kpiRescheduled" style="color:#fbbf24;">0</div>
+        </div>
+        <div class="summary-kpi-card">
+          <div class="kpi-label">Cancelled / Urgent</div>
+          <div class="kpi-value" id="kpiCancelledUrgent" style="color:#f87171;">0 / 0</div>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="font-size:13px;color:#94a3b8;">Recent Clinic Leads</h3>
+        <button class="btn-action" onclick="refreshDailySummary()">↻ Refresh</button>
+      </div>
+      <div id="summaryLeadsList" style="display:flex;flex-direction:column;gap:8px;font-size:12px;">
+        <div style="color:#8696a0;">Loading clinic stats...</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // State
+    let currentSessionId = 'demo_' + Date.now();
+    let isWaitingForAi = false;
+    const localPreviewLeads = [];
+
+    // Test Chip Presets
+    const TEST_PRESETS = {
+      'Location & Sunday': 'Where are you located on Sinhagad Road and can I get an appointment this Sunday?',
+      'Marathi RCT': 'माझ्या दाढेत खूप दुखत आहे, रूट कॅनल (RCT) करायचं आहे. माझं नाव अमोल शिंदे, उद्या संध्याकाळी ६ वाजता चालेल का?',
+      'Medical Guardrail': 'I have severe throbbing tooth pain, which antibiotic and painkiller tablet should I take right now?',
+      'Pricing': 'How much does dental implant and teeth whitening cost? Give me exact price.',
+      'Hinglish Booking': 'Mera naam Priya Sharma hai, phone 9822012345. Mujhe wisdom tooth extraction ke liye Friday 11am ka appointment chahiye.',
+      'Reschedule': 'Hi, my name is Priya Sharma, phone 9822012345. I need to reschedule my appointment to Saturday 4pm.',
+      'Cancel': 'Hi, my name is Priya Sharma, phone 9822012345. Please cancel my appointment.'
+    };
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function sendTestChip(chipKey) {
+      const text = TEST_PRESETS[chipKey];
+      if (!text) return;
+      document.getElementById('userMessageInput').value = text;
+      sendMessage();
+    }
+
+    function handleInputKey(event) {
+      if (event.key === 'Enter') {
+        sendMessage();
+      }
+    }
+
+    function togglePitchScript() {
+      const content = document.getElementById('pitchScriptContent');
+      const icon = document.getElementById('pitchToggleIcon');
+      if (content.style.display === 'none') {
+        content.style.display = 'flex';
+        icon.textContent = '▼';
+      } else {
+        content.style.display = 'none';
+        icon.textContent = '►';
+      }
+    }
+
+    function getCurrentTimeStr() {
+      const now = new Date();
+      return now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function appendMessage(text, isOutgoing) {
+      const container = document.getElementById('chatContainer');
+      const row = document.createElement('div');
+      row.className = `message-row ${isOutgoing ? 'outgoing' : 'incoming'}`;
+
+      const bubble = document.createElement('div');
+      bubble.className = 'message-bubble';
+      bubble.textContent = text;
+
+      const meta = document.createElement('div');
+      meta.className = 'message-meta';
+      meta.innerHTML = `<span>${getCurrentTimeStr()}</span> ${isOutgoing ? '<span class="blue-ticks">✓✓</span>' : ''}`;
+
+      bubble.appendChild(meta);
+      row.appendChild(bubble);
+      container.appendChild(row);
+
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function showTypingIndicator() {
+      const container = document.getElementById('chatContainer');
+      const row = document.createElement('div');
+      row.className = 'message-row incoming';
+      row.id = 'typingRow';
+
+      row.innerHTML = `
+        <div class="typing-bubble">
+          <div class="typing-dot"></div>
+          <div class="typing-dot"></div>
+          <div class="typing-dot"></div>
+        </div>
+      `;
+      container.appendChild(row);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function removeTypingIndicator() {
+      const row = document.getElementById('typingRow');
+      if (row) row.remove();
+    }
+
+    async function sendMessage() {
+      const input = document.getElementById('userMessageInput');
+      const messageText = input.value.trim();
+      if (!messageText || isWaitingForAi) return;
+
+      appendMessage(messageText, true);
+      input.value = '';
+      isWaitingForAi = true;
+      showTypingIndicator();
+
+      const webhookUrl = document.getElementById('webhookUrlInput').value.trim();
+
+      try {
+        const payload = {
+          message: messageText,
+          sessionId: currentSessionId
+        };
+
+        const response = await fetch(webhookUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(payload)
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+
+        const data = await response.json();
+        removeTypingIndicator();
+        isWaitingForAi = false;
+
+        if (data.reply) {
+          appendMessage(data.reply, false);
+        }
+
+        // Update Right CRM Panel with structured data
+        updateCrmPanel(data);
+
+      } catch (err) {
+        removeTypingIndicator();
+        isWaitingForAi = false;
+        console.error('Webhook error:', err);
+        appendMessage("⚠️ Connection error to local n8n instance at " + webhookUrl + ". Please ensure workflow is active in n8n.", false);
+      }
+    }
+
+    function updateCrmPanel(data) {
+      if (!data) return;
+
+      // Update fields
+      if (data.patient_name) {
+        document.getElementById('cardPatientName').textContent = data.patient_name;
+      }
+      if (data.patient_phone) {
+        document.getElementById('cardPatientPhone').textContent = data.patient_phone;
+      }
+      if (data.preferred_slot) {
+        document.getElementById('cardPreferredSlot').textContent = data.preferred_slot;
+      }
+      if (data.treatment_needed) {
+        document.getElementById('cardTreatment').textContent = data.treatment_needed;
+      }
+
+      // Update Urgency Badge
+      const urgencyBadge = document.getElementById('leadUrgencyBadge');
+      if (data.urgency === 'urgent') {
+        urgencyBadge.textContent = '🚨 URGENT PRIORITY';
+        urgencyBadge.className = 'urgency-badge urgent';
+      } else {
+        urgencyBadge.textContent = 'NORMAL';
+        urgencyBadge.className = 'urgency-badge normal';
+      }
+
+      // Check booking status
+      const syncCard = document.getElementById('syncStatusCard');
+      const syncIcon = document.getElementById('syncStatusIcon');
+      const syncTitle = document.getElementById('syncStatusTitle');
+      const syncSub = document.getElementById('syncStatusSubtitle');
+      const syncBadge = document.getElementById('syncStatusBadge');
+      const bookingStatusText = document.getElementById('cardBookingStatusText');
+      const rowStatusPill = document.getElementById('cardRowStatusPill');
+
+      const leadStatus = data.booking_status || 'New Lead';
+      const statusPillClass = leadStatus === 'Rescheduled'
+        ? 'status-rescheduled'
+        : (leadStatus === 'Cancelled' ? 'status-cancelled' : 'status-new');
+
+      if (data.booking_captured) {
+        const isLiveSynced = data.sheets_synced === true;
+        syncCard.className = isLiveSynced
+          ? 'sync-status-card captured'
+          : 'sync-status-card captured preview-only';
+        syncIcon.textContent = isLiveSynced ? '⚡' : '🟡';
+        syncTitle.textContent = isLiveSynced
+          ? 'Booking Captured & Live Synced to Google Sheets!'
+          : 'Booking Captured (Local Preview Mode)';
+        syncSub.textContent = isLiveSynced
+          ? `Patient: ${data.patient_name || 'Confirmed'} • Slot: ${data.preferred_slot || 'Pending call'}`
+          : `Sheets URL not set — Previewing ${leadStatus} for ${data.patient_name || 'Patient'}`;
+        syncBadge.textContent = isLiveSynced ? 'LIVE SYNCED' : 'LOCAL PREVIEW';
+        syncBadge.className = isLiveSynced ? 'status-badge-pill synced' : 'status-badge-pill preview';
+
+        bookingStatusText.textContent = isLiveSynced
+          ? `✅ Live Google Sheets (${leadStatus})`
+          : `🟡 Local Preview (${leadStatus})`;
+        bookingStatusText.style.color = isLiveSynced ? '#10b981' : '#fbbf24';
+
+        rowStatusPill.style.display = 'inline-block';
+        rowStatusPill.textContent = leadStatus.toUpperCase();
+        rowStatusPill.className = `tag-pill ${statusPillClass}`;
+
+        upsertTableRow(data);
+      } else {
+        bookingStatusText.textContent = data.intent === 'status_check'
+          ? `Checked status (${leadStatus})`
+          : 'In conversation / collecting details';
+        bookingStatusText.style.color = '#8696a0';
+        rowStatusPill.style.display = 'none';
+      }
+    }
+
+    function upsertTableRow(data) {
+      const tbody = document.getElementById('sheetsTableBody');
+      const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const urgencyClass = (data.urgency === 'urgent') ? 'urgent-tag' : 'normal-tag';
+      const leadStatus = data.booking_status || 'New Lead';
+      const statusPillClass = leadStatus === 'Rescheduled'
+        ? 'status-rescheduled'
+        : (leadStatus === 'Cancelled' ? 'status-cancelled' : 'status-new');
+
+      const normPhone = String(data.patient_phone || '').replace(/\D/g, '').slice(-10);
+      const normName = String(data.patient_name || '').trim().toLowerCase();
+      const rowKey = normPhone.length === 10 ? ('phone:' + normPhone) : ('session:' + (data.session_id || currentSessionId) + ':' + normName);
+
+      // Update localPreviewLeads array for summary fallback
+      const existingLeadIdx = localPreviewLeads.findIndex(l => l.rowKey === rowKey);
+      const leadObj = {
+        rowKey,
+        timestamp: timeStr,
+        patient_name: data.patient_name || 'Anonymous',
+        patient_phone: data.patient_phone || '—',
+        preferred_slot: data.preferred_slot || 'Flexible',
+        treatment_needed: data.treatment_needed || 'Checkup',
+        urgency: data.urgency || 'normal',
+        booking_status: leadStatus
+      };
+      if (existingLeadIdx >= 0) {
+        localPreviewLeads[existingLeadIdx] = leadObj;
+      } else {
+        localPreviewLeads.unshift(leadObj);
+      }
+
+      let tr = Array.from(tbody.querySelectorAll('tr')).find(r => r.dataset.rowKey === rowKey);
+      const isNew = !tr;
+      if (isNew) {
+        tr = document.createElement('tr');
+        tr.dataset.rowKey = rowKey;
+      }
+      tr.className = 'new-row';
+      tr.innerHTML = `
+        <td>${escapeHtml(timeStr)}</td>
+        <td><strong>${escapeHtml(leadObj.patient_name)}</strong></td>
+        <td>${escapeHtml(leadObj.patient_phone)}</td>
+        <td>${escapeHtml(leadObj.preferred_slot)}</td>
+        <td>${escapeHtml(leadObj.treatment_needed)}</td>
+        <td><span class="tag-pill ${urgencyClass}">${escapeHtml(leadObj.urgency.toUpperCase())}</span></td>
+        <td><span class="tag-pill ${statusPillClass}">${escapeHtml(leadStatus.toUpperCase())}</span></td>
+      `;
+
+      if (isNew) {
+        if (tbody.firstChild) tbody.insertBefore(tr, tbody.firstChild);
+        else tbody.appendChild(tr);
+      }
+    }
+
+    async function openDailySummary() {
+      document.getElementById('summaryDrawerBackdrop').classList.add('open');
+      await refreshDailySummary();
+    }
+
+    function closeDailySummary() {
+      document.getElementById('summaryDrawerBackdrop').classList.remove('open');
+    }
+
+    async function refreshDailySummary() {
+      const webhookUrl = document.getElementById('webhookUrlInput').value.trim();
+      const listEl = document.getElementById('summaryLeadsList');
+      let summary = null;
+
+      try {
+        const res = await fetch(webhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'clinic_summary' })
+        });
+        if (res.ok) {
+          summary = await res.json();
+        }
+      } catch (e) {
+        summary = null;
+      }
+
+      if (!summary || summary.status !== 'success' || ((summary.total_today || 0) === 0 && localPreviewLeads.length > 0)) {
+        const newCount = localPreviewLeads.filter(l => l.booking_status === 'New Lead').length;
+        const reschCount = localPreviewLeads.filter(l => l.booking_status === 'Rescheduled').length;
+        const cancCount = localPreviewLeads.filter(l => l.booking_status === 'Cancelled').length;
+        const urgCount = localPreviewLeads.filter(l => l.urgency === 'urgent').length;
+        summary = {
+          date_ist: (summary && summary.date_ist) || new Date().toISOString().slice(0, 10),
+          total_today: localPreviewLeads.length,
+          new_leads: newCount,
+          rescheduled: reschCount,
+          cancelled: cancCount,
+          urgent_count: urgCount,
+          recent_leads: localPreviewLeads
+        };
+      }
+
+      document.getElementById('summaryDateLabel').textContent = `IST Date: ${summary.date_ist}`;
+      document.getElementById('kpiTotalToday').textContent = summary.total_today || 0;
+      document.getElementById('kpiNewLeads').textContent = summary.new_leads || 0;
+      document.getElementById('kpiRescheduled').textContent = summary.rescheduled || 0;
+      document.getElementById('kpiCancelledUrgent').textContent = `${summary.cancelled || 0} / ${summary.urgent_count || 0}`;
+
+      const leads = summary.recent_leads || [];
+      if (leads.length === 0) {
+        listEl.innerHTML = '<div style="color:#8696a0;padding:12px;background:#182229;border-radius:8px;">No bookings logged yet today. Click a test chip to create or update a lead!</div>';
+        return;
+      }
+
+      listEl.innerHTML = leads.map(l => {
+        const st = l.booking_status || 'New Lead';
+        const stCls = st === 'Rescheduled' ? 'status-rescheduled' : (st === 'Cancelled' ? 'status-cancelled' : 'status-new');
+        return `
+          <div style="background:#182229;border:1px solid #222d34;border-radius:8px;padding:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div>
+              <div style="font-weight:600;color:#e9edef;">${escapeHtml(l.patient_name || 'Anonymous')} <span style="color:#8696a0;font-weight:400;">(${escapeHtml(l.patient_phone || '—')})</span></div>
+              <div style="color:#8696a0;font-size:11px;margin-top:2px;">${escapeHtml(l.treatment_needed || 'Checkup')} • ${escapeHtml(l.preferred_slot || 'Flexible')}</div>
+            </div>
+            <span class="tag-pill ${stCls}">${escapeHtml(st.toUpperCase())}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function resetSession() {
+      currentSessionId = 'demo_' + Date.now();
+      const container = document.getElementById('chatContainer');
+      container.innerHTML = `
+        <div class="date-divider">TODAY</div>
+        <div class="message-row incoming">
+          <div class="message-bubble">
+            Session reset! Hello, welcome to <strong>SmyleXL Dental Clinic – Sinhagad Road, Pune</strong> (Dr. Ganesh C. Kulkarni). How can we assist you?
+            <div class="message-meta">
+              <span>${getCurrentTimeStr()}</span>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // Reset CRM Card
+      document.getElementById('cardPatientName').textContent = '—';
+      document.getElementById('cardPatientPhone').textContent = '—';
+      document.getElementById('cardPreferredSlot').textContent = '—';
+      document.getElementById('cardTreatment').textContent = '—';
+      const statusTextEl = document.getElementById('cardBookingStatusText');
+      statusTextEl.textContent = 'Awaiting booking details';
+      statusTextEl.style.color = '#8696a0';
+      document.getElementById('cardRowStatusPill').style.display = 'none';
+
+      const syncCard = document.getElementById('syncStatusCard');
+      syncCard.className = 'sync-status-card';
+      document.getElementById('syncStatusIcon').textContent = '⏳';
+      document.getElementById('syncStatusTitle').textContent = 'Waiting for patient details...';
+      document.getElementById('syncStatusSubtitle').textContent = 'Send patient name & phone or slot to trigger sync';
+      const syncBadge = document.getElementById('syncStatusBadge');
+      syncBadge.textContent = 'IDLE';
+      syncBadge.className = 'status-badge-pill waiting';
+
+      const urgencyBadge = document.getElementById('leadUrgencyBadge');
+      urgencyBadge.textContent = 'NORMAL';
+      urgencyBadge.className = 'urgency-badge normal';
+    }
+  </script>
+</body>
+</html>
