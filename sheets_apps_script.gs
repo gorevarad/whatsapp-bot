@@ -37,7 +37,7 @@ const CALL_LOG_HEADERS = [
   'Provider',
   'Status',
   'Duration (s)',
-  'Notes / Transcript'
+  'Notes / Failure Reason'
 ];
 
 function getOrCreateLeadsSheet() {
@@ -523,6 +523,9 @@ function doPost(e) {
     if (action === 'log_call') {
       const callSheet = getOrCreateCallLogsSheet();
       const istTime = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd HH:mm:ss') + ' IST';
+      const noteOrFailure = [payload.notes || '', payload.failure_reason ? ('Failure: ' + payload.failure_reason) : '']
+        .filter(Boolean)
+        .join(' | ');
       callSheet.appendRow([
         istTime,
         payload.client_id || 'smylexl_sinhagad',
@@ -532,7 +535,7 @@ function doPost(e) {
         payload.provider || 'simulator',
         payload.call_status || 'initiated',
         payload.duration_sec || 0,
-        payload.notes || ''
+        noteOrFailure
       ]);
       const callRow = callSheet.getLastRow();
       return ContentService
@@ -545,7 +548,7 @@ function doPost(e) {
         .setMimeType(ContentService.MimeType.JSON);
     }
 
-    // 4. Lead Upsert / Update (Stage 1 Base Flow)
+    // 4. Lead Upsert / Update (Stage 1 Base Flow with Duplicate Prevention)
     const now = new Date();
     const istTime = Utilities.formatDate(now, 'Asia/Kolkata', 'yyyy-MM-dd HH:mm:ss') + ' IST';
     const patientName = payload.patient_name || payload.patientName || 'Anonymous / Walk-in';
@@ -561,10 +564,8 @@ function doPost(e) {
     if (intent === 'reschedule') bookingStatus = 'Rescheduled';
     else if (intent === 'cancel') bookingStatus = 'Cancelled';
 
-    let matchedRowNum = -1;
-    if (bookingStatus === 'Rescheduled' || bookingStatus === 'Cancelled') {
-      matchedRowNum = findMatchingLeadRow(sheet, patientPhone, patientName);
-    }
+    // Always check for existing row by normalized 10-digit phone or name to prevent duplicate rows
+    const matchedRowNum = findMatchingLeadRow(sheet, patientPhone, patientName);
 
     let targetRowNum = -1;
     let operationMode = 'appended';
@@ -581,6 +582,8 @@ function doPost(e) {
       sheet.getRange(targetRowNum, 7).setValue(channel);
       sheet.getRange(targetRowNum, 8).setValue(aiNotes);
       sheet.getRange(targetRowNum, 9).setValue(bookingStatus);
+      if (payload.calendar_event_id) sheet.getRange(targetRowNum, 10).setValue(payload.calendar_event_id);
+      if (payload.calendar_link) sheet.getRange(targetRowNum, 11).setValue(payload.calendar_link);
     } else {
       const rowData = [
         istTime,

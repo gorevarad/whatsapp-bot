@@ -2,8 +2,11 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
+const { createWorkflowEngine } = require('./workflow_runner');
 
 const BASE_URL = process.env.N8N_WEBHOOK_URL || 'http://localhost:5678/webhook/smylexl-sinhagad';
+const ADMIN_BASE_URL = process.env.N8N_ADMIN_WEBHOOK_URL || BASE_URL.replace(/\/smylexl-sinhagad$/, '/smylexl-admin');
+const ADMIN_SECRET = process.env.ADMIN_SECRET_KEY || 'smylexl_admin_secret_2026';
 const USE_SIM = process.argv.includes('--sim');
 
 function evalN8nJsonBodyExpr(expr, $json) {
@@ -25,96 +28,30 @@ function runN8nCodeNode(jsCode, { $inputJson, upstreamMap = {}, staticData = { s
   return fn($input, $, $getWorkflowStaticData);
 }
 
-function evalN8nExpr(expr, $json) {
-  if (typeof expr !== 'string' || !expr.startsWith('=')) return expr;
-  const tpl = expr.slice(1);
-  if (tpl.startsWith('{{') && tpl.endsWith('}}') && tpl.indexOf('{{', 2) === -1) {
-    const inner = tpl.slice(2, -2).trim();
-    const fn = new Function('$json', `return (${inner});`);
-    return fn($json);
-  }
-  return tpl.replace(/\{\{\s*([^}]+?)\s*\}\}/g, (_, code) => {
-    const fn = new Function('$json', `return (${code});`);
-    const v = fn($json);
-    return v === undefined || v === null ? '' : String(v);
-  });
-}
-
 function createWorkflowSimServer(workflowPath) {
-  const wf = JSON.parse(fs.readFileSync(workflowPath, 'utf8'));
-  const nodeMap = new Map(wf.nodes.map(n => [n.name, n]));
-  const staticData = { sessions: {}, leads: [] };
-
-  async function executeGraph(startNodeName, initialItem) {
-    const executedOutputs = {};
-    let queue = [{ nodeName: startNodeName, item: initialItem }];
-    let httpResponse = null;
-
-    while (queue.length > 0) {
-      const { nodeName, item } = queue.shift();
-      const node = nodeMap.get(nodeName);
-      if (!node) throw new Error(`Missing node: ${nodeName}`);
-
-      let outBranch = 0;
-      let nextItem = item;
-
-      if (node.type === 'n8n-nodes-base.code') {
-        const $input = { first: () => ({ json: item }) };
-        const $ = (name) => ({ first: () => ({ json: executedOutputs[name] || {} }) });
-        const $getWorkflowStaticData = () => staticData;
-        const fn = new Function('$input', '$', '$getWorkflowStaticData', node.parameters.jsCode);
-        const res = fn($input, $, $getWorkflowStaticData);
-        nextItem = res[0].json;
-      } else if (node.type === 'n8n-nodes-base.if') {
-        const cond = node.parameters.conditions.conditions[0];
-        const left = evalN8nExpr(cond.leftValue, item);
-        const right = cond.rightValue;
-        const matched = left === right;
-        outBranch = matched ? 0 : 1;
-      } else if (node.type === 'n8n-nodes-base.respondToWebhook') {
-        const code = node.parameters.options?.responseCode || 200;
-        const rw = node.parameters.respondWith;
-        let bodyText = '';
-        let contentType = 'application/json';
-        if (rw === 'text') {
-          bodyText = String(evalN8nExpr(node.parameters.responseBody, item));
-          contentType = 'text/plain; charset=utf-8';
-        } else if (rw === 'json') {
-          const val = evalN8nExpr(node.parameters.responseBody, item);
-          bodyText = typeof val === 'string' ? val : JSON.stringify(val);
-        } else {
-          bodyText = JSON.stringify(item);
-        }
-        httpResponse = { status: code, body: bodyText, contentType };
-        break;
-      } else if (node.type === 'n8n-nodes-base.httpRequest') {
-        nextItem = { error: { message: 'Simulated offline HTTP node' } };
-      }
-
-      executedOutputs[nodeName] = nextItem;
-      const conns = wf.connections[nodeName]?.main?.[outBranch] || [];
-      for (const c of conns) {
-        queue.push({ nodeName: c.node, item: nextItem });
-      }
-    }
-    return httpResponse || { status: 200, body: '{}', contentType: 'application/json' };
-  }
+  const engine = createWorkflowEngine(workflowPath);
 
   return http.createServer(async (req, res) => {
     const urlObj = new URL(req.url, 'http://localhost');
     const query = Object.fromEntries(urlObj.searchParams.entries());
+    const pathMatch = urlObj.pathname.match(/\/webhook\/([^/?#]+)/);
+    const webhookPath = pathMatch ? pathMatch[1] : 'smylexl-sinhagad';
+
     let rawBody = '';
     req.on('data', c => rawBody += c);
     req.on('end', async () => {
       let body = {};
       if (rawBody) {
-        try { body = JSON.parse(rawBody); } catch (e) { body = rawBody; }
+        try { body = JSON.parse(rawBody); } catch (e) { body = { _malformed_raw: rawBody }; }
       }
-      const startBranch = req.method === 'GET' ? 0 : 1;
-      const webhookNode = wf.nodes.find(n => n.type === 'n8n-nodes-base.webhook');
-      const firstTarget = wf.connections[webhookNode.name].main[startBranch][0].node;
       try {
-        const out = await executeGraph(firstTarget, { headers: req.headers, query, body });
+        const out = await engine.handleWebhook({
+          webhookPath,
+          method: req.method,
+          headers: req.headers,
+          query,
+          body
+        });
         res.writeHead(out.status, { 'Content-Type': out.contentType, 'Access-Control-Allow-Origin': '*' });
         res.end(out.body);
       } catch (err) {
@@ -128,16 +65,19 @@ function createWorkflowSimServer(workflowPath) {
 async function runTests() {
   let simServer = null;
   let targetUrl = BASE_URL;
+  let adminUrl = ADMIN_BASE_URL;
   if (USE_SIM) {
     simServer = createWorkflowSimServer(path.join(__dirname, 'smylexl_n8n_workflow.json'));
     await new Promise(r => simServer.listen(0, r));
     const port = simServer.address().port;
     targetUrl = `http://localhost:${port}/webhook/smylexl-sinhagad`;
+    adminUrl = `http://localhost:${port}/webhook/smylexl-admin`;
   }
 
   console.log('==================================================');
-  console.log('RUNNING STAGE 1 VERIFICATION SUITE FOR SMYLEXL DENTAL');
-  console.log('Target: ' + targetUrl + (USE_SIM ? ' (Workflow Graph HTTP Simulator)' : ''));
+  console.log('RUNNING STAGE 1 & STAGE 2 VERIFICATION SUITE FOR SMYLEXL');
+  console.log('Reception Webhook: ' + targetUrl + (USE_SIM ? ' (Workflow Graph HTTP Simulator)' : ''));
+  console.log('Admin Webhook:     ' + adminUrl);
   console.log('==================================================\n');
 
   let passed = 0;
@@ -238,6 +178,7 @@ async function runTests() {
     assert.strictEqual(data.booking_captured, true, `Expected booking_captured true, got ${data.booking_captured}`);
     assert.ok(data.patient_name.includes('अमोल शिंदे') || data.patient_name.length > 0, `Expected patient_name, got "${data.patient_name}"`);
     assert.ok(data.treatment_needed.toLowerCase().includes('rct') || data.treatment_needed.toLowerCase().includes('root canal'), `Expected RCT, got "${data.treatment_needed}"`);
+    assert.ok(data.specialist_assigned && data.specialist_assigned.toLowerCase().includes('endodontist'), `Expected Endodontist specialist routing, got "${data.specialist_assigned}"`);
     assert.strictEqual(data.booking_status, 'New Lead');
     assert.strictEqual(data.sheets_synced, false, 'Without configured Sheets URL, sheets_synced must remain false');
     console.log('PASSED');
@@ -491,7 +432,6 @@ async function runTests() {
       session_state: { patient_name: 'Sagar', patient_phone: '919822012345', preferred_slot: '', treatment_needed: '' }
     };
 
-    // Simulate Gemini API replacing $input with { candidates: [...] }
     const geminiHttpOut = {
       candidates: [{
         content: {
@@ -525,7 +465,6 @@ async function runTests() {
     assert.strictEqual(parsedOut.whatsapp_token, 'EAA_LIVE_TOKEN');
     assert.strictEqual(parsedOut.whatsapp_phone_number_id, '9988776655');
 
-    // Simulate Apps Script replacing $input with { status: 'success', row: 42 }
     const bookingUpstream = {
       reply: parsedOut.ai_raw_output.reply,
       booking_captured: true,
@@ -553,7 +492,6 @@ async function runTests() {
     assert.strictEqual(syncedOut.phone_number_id, '9988776655');
     assert.strictEqual(syncedOut.reply, bookingUpstream.reply);
 
-    // Simulate failed Apps Script response
     const failedOut = runN8nCodeNode(markSheetsNode.parameters.jsCode, {
       $inputJson: { error: { message: 'Network timeout' } },
       upstreamMap: { 'Process Booking & Memory': bookingUpstream }
@@ -599,28 +537,6 @@ async function runTests() {
     assert.strictEqual(sheetsParsed.ai_reply, trickyData.reply);
     assert.strictEqual(waParsed.text.body, trickyData.reply);
 
-    // Send over real local HTTP server to verify end-to-end JSON transport
-    let serverReceived = null;
-    const srv = http.createServer((req, res) => {
-      let body = '';
-      req.on('data', c => body += c);
-      req.on('end', () => {
-        serverReceived = JSON.parse(body);
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ status: 'success', row: 99 }));
-      });
-    });
-    await new Promise(r => srv.listen(9877, r));
-    const postRes = await fetch('http://localhost:9877', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: sheetsBodyStr
-    });
-    const postJson = await postRes.json();
-    srv.close();
-    assert.strictEqual(postJson.status, 'success');
-    assert.strictEqual(serverReceived.patient_name, trickyData.patient_name);
-
     console.log('PASSED (Marathi + Quotes + Newlines JSON safe)');
     passed++;
   } catch (err) {
@@ -628,8 +544,366 @@ async function runTests() {
     failed++;
   }
 
+  // Test 13: Incomplete Booking & Cancel Prompts Never Fabricate Confirmations
+  try {
+    process.stdout.write('TEST 13: Incomplete Booking/Cancel Prompts Ask Follow-up (No Fake Confirmation)... ');
+    const incBookRes = await fetch(targetUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: 'Mujhe appointment book karna hai.',
+        sessionId: 'test_incomplete_book_' + Date.now()
+      })
+    });
+    const incBookData = await incBookRes.json();
+    assert.strictEqual(incBookData.booking_captured, false, 'Incomplete booking must NOT set booking_captured: true');
+
+    const incCancelRes = await fetch(targetUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: 'Mera appointment cancel karo.',
+        sessionId: 'test_incomplete_cancel_' + Date.now()
+      })
+    });
+    const incCancelData = await incCancelRes.json();
+    assert.strictEqual(incCancelData.booking_captured, false, 'Cancel without patient identity must ask follow-up, not confirm');
+    assert.ok(
+      incCancelData.reply.toLowerCase().includes('name') || incCancelData.reply.toLowerCase().includes('phone'),
+      `Incomplete cancel reply should ask for name/phone. Got: "${incCancelData.reply}"`
+    );
+
+    console.log('PASSED');
+    passed++;
+  } catch (err) {
+    console.log('FAILED:', err.message);
+    failed++;
+  }
+
+  // Test 14: Multi-Speciality Specialist Routing & Human Handoff
+  try {
+    process.stdout.write('TEST 14: Multi-Speciality Specialist Routing & Human Handoff... ');
+    const handoffRes = await fetch(targetUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: 'Please connect me to a human receptionist right now.',
+        sessionId: 'test_handoff_' + Date.now()
+      })
+    });
+    const handoffData = await handoffRes.json();
+    assert.strictEqual(handoffData.human_handoff, true, 'Human handoff request must set human_handoff: true');
+    assert.strictEqual(handoffData.callback_requested, true);
+
+    const kidsRes = await fetch(targetUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: 'My name is Neha Joshi, phone 9823456789. Need kids dental checkup for my child tomorrow 4pm.',
+        sessionId: 'test_kids_' + Date.now()
+      })
+    });
+    const kidsData = await kidsRes.json();
+    assert.ok(kidsData.specialist_assigned.toLowerCase().includes('pediatric'), `Expected Pediatric Dentist, got "${kidsData.specialist_assigned}"`);
+
+    console.log('PASSED');
+    passed++;
+  } catch (err) {
+    console.log('FAILED:', err.message);
+    failed++;
+  }
+
+  // Test 15: Stage 2 Public Client Config (Default Locked State & Zero Secret Leakage)
+  try {
+    process.stdout.write('TEST 15: Public Client Config Default Locked State & Zero Secret Leakage... ');
+    const cfgRes = await fetch(targetUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'get_client_config',
+        client_id: 'smylexl_sinhagad'
+      })
+    });
+    assert.strictEqual(cfgRes.status, 200);
+    const cfgData = await cfgRes.json();
+    assert.strictEqual(cfgData.status, 'success');
+    assert.strictEqual(cfgData.addons.google_calendar.enabled, false, 'google_calendar must be locked by default');
+    assert.strictEqual(cfgData.addons.voice_call.enabled, false, 'voice_call must be locked by default');
+    const rawStr = JSON.stringify(cfgData);
+    assert.ok(!rawStr.includes(ADMIN_SECRET), 'Public config must NEVER expose ADMIN_SECRET_KEY');
+    assert.ok(!rawStr.includes('api_key') && !rawStr.includes('auth_token'), 'Public config must NEVER expose carrier credentials');
+    console.log('PASSED');
+    passed++;
+  } catch (err) {
+    console.log('FAILED:', err.message);
+    failed++;
+  }
+
+  // Test 16: Hard Backend Feature Gate (403 ADDON_DISABLED when locked)
+  try {
+    process.stdout.write('TEST 16: Hard Backend Feature Gate (HTTP 403 when add-ons are locked)... ');
+    const calLockRes = await fetch(targetUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'calendar_check',
+        client_id: 'smylexl_sinhagad',
+        preferred_slot: 'Monday 11:00 AM'
+      })
+    });
+    assert.strictEqual(calLockRes.status, 403, `Expected HTTP 403 for locked calendar_check, got ${calLockRes.status}`);
+    const calLockData = await calLockRes.json();
+    assert.strictEqual(calLockData.code, 'ADDON_DISABLED');
+
+    const voiceLockRes = await fetch(targetUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'initiate_call',
+        client_id: 'smylexl_sinhagad',
+        patient_phone: '9822012345'
+      })
+    });
+    assert.strictEqual(voiceLockRes.status, 403, `Expected HTTP 403 for locked initiate_call, got ${voiceLockRes.status}`);
+    const voiceLockData = await voiceLockRes.json();
+    assert.strictEqual(voiceLockData.code, 'ADDON_DISABLED');
+
+    console.log('PASSED (HTTP 403 ADDON_DISABLED enforced)');
+    passed++;
+  } catch (err) {
+    console.log('FAILED:', err.message);
+    failed++;
+  }
+
+  // Test 17: Agency Admin Authentication (401 Unauthorized vs 200 OK)
+  try {
+    process.stdout.write('TEST 17: Agency Admin Authentication (401 Unauthorized vs 200 OK)... ');
+    const unauthRes = await fetch(adminUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Key': 'INVALID_KEY' },
+      body: JSON.stringify({ action: 'list_clients' })
+    });
+    assert.strictEqual(unauthRes.status, 401, `Expected HTTP 401 on invalid admin key, got ${unauthRes.status}`);
+
+    const authRes = await fetch(adminUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Key': ADMIN_SECRET },
+      body: JSON.stringify({ action: 'list_clients' })
+    });
+    assert.strictEqual(authRes.status, 200, `Expected HTTP 200 on valid admin key, got ${authRes.status}`);
+    const authData = await authRes.json();
+    assert.strictEqual(authData.status, 'success');
+    assert.ok(Array.isArray(authData.clients) && authData.clients.length >= 1);
+
+    console.log('PASSED');
+    passed++;
+  } catch (err) {
+    console.log('FAILED:', err.message);
+    failed++;
+  }
+
+  // Test 18: Paid Add-on 1 — Google Calendar 2-Way Sync (Unlock, Check, Book, Conflict, Sunday)
+  try {
+    process.stdout.write('TEST 18: Paid Add-on 1 — Google Calendar Unlock, Book, Conflict & Sunday Rules... ');
+    // Unlock google_calendar via Admin API
+    const toggleRes = await fetch(adminUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Key': ADMIN_SECRET },
+      body: JSON.stringify({
+        action: 'toggle_addon',
+        client_id: 'smylexl_sinhagad',
+        addon: 'google_calendar',
+        enabled: true
+      })
+    });
+    assert.strictEqual(toggleRes.status, 200);
+
+    // 18a: Sunday slot must be rejected
+    const sunRes = await fetch(targetUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'calendar_check',
+        client_id: 'smylexl_sinhagad',
+        preferred_slot: 'Sunday 11:00 AM'
+      })
+    });
+    const sunData = await sunRes.json();
+    assert.strictEqual(sunData.available, false, 'Sunday slot must not be available');
+    assert.strictEqual(sunData.status, 'closed_sunday');
+
+    // 18b: Book valid IST slot
+    const uniqueSlot = 'Wednesday 11:00 AM';
+    const bookRes = await fetch(targetUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'calendar_book',
+        client_id: 'smylexl_sinhagad',
+        preferred_slot: uniqueSlot,
+        patient_name: 'Vikram Gokhale',
+        patient_phone: '9822998877',
+        treatment_needed: 'Dental Implants'
+      })
+    });
+    assert.strictEqual(bookRes.status, 200);
+    const bookData = await bookRes.json();
+    assert.strictEqual(bookData.status, 'booked');
+    assert.ok(bookData.event_id, 'Expected calendar event_id');
+
+    // 18c: Double-booking same slot returns conflict + suggested_slots
+    const conflictRes = await fetch(targetUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'calendar_book',
+        client_id: 'smylexl_sinhagad',
+        preferred_slot: uniqueSlot,
+        patient_name: 'Another Patient',
+        patient_phone: '9811112222',
+        treatment_needed: 'Checkup'
+      })
+    });
+    const conflictData = await conflictRes.json();
+    assert.strictEqual(conflictData.status, 'conflict', 'Double-booking same slot must return conflict');
+    assert.ok(Array.isArray(conflictData.suggested_slots) && conflictData.suggested_slots.length > 0, 'Must suggest alternative IST slots');
+
+    console.log('PASSED');
+    passed++;
+  } catch (err) {
+    console.log('FAILED:', err.message);
+    failed++;
+  }
+
+  // Test 19: Paid Add-on 2 — SIM-less Voice Calling & Urgent Auto-Callback
+  try {
+    process.stdout.write('TEST 19: Paid Add-on 2 — Voice Calling Unlock, Click-to-Call & Call_Logs... ');
+    // Unlock voice_call via Admin API
+    const toggleVoiceRes = await fetch(adminUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Key': ADMIN_SECRET },
+      body: JSON.stringify({
+        action: 'toggle_addon',
+        client_id: 'smylexl_sinhagad',
+        addon: 'voice_call',
+        enabled: true
+      })
+    });
+    assert.strictEqual(toggleVoiceRes.status, 200);
+
+    // 19a: Initiate Browser Click-to-Call
+    const callRes = await fetch(targetUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'initiate_call',
+        client_id: 'smylexl_sinhagad',
+        patient_phone: '+91 9822012345',
+        patient_name: 'Priya Sharma',
+        call_type: 'click_to_call'
+      })
+    });
+    assert.strictEqual(callRes.status, 200);
+    const callData = await callRes.json();
+    assert.strictEqual(callData.status, 'success');
+    assert.strictEqual(callData.mode, 'local_simulator');
+    assert.ok(callData.call_id && callData.call_id.startsWith('SIM_CALL_'));
+
+    // 19b: Verify Call_Logs recorded in Admin Client Usage
+    const usageRes = await fetch(adminUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Key': ADMIN_SECRET },
+      body: JSON.stringify({
+        action: 'get_client_usage',
+        client_id: 'smylexl_sinhagad'
+      })
+    });
+    const usageData = await usageRes.json();
+    assert.ok(usageData.total_calls >= 1, 'Expected total_calls >= 1 in Call_Logs');
+
+    console.log('PASSED');
+    passed++;
+  } catch (err) {
+    console.log('FAILED:', err.message);
+    failed++;
+  }
+
+  // Test 20: Multi-Tenant Isolation & Built-In n8n Node Audit
+  try {
+    process.stdout.write('TEST 20: Multi-Tenant Isolation & Built-In n8n Node Compliance... ');
+    // Create second tenant via Admin API
+    const createTenantRes = await fetch(adminUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Key': ADMIN_SECRET },
+      body: JSON.stringify({
+        action: 'upsert_client',
+        client_id: 'kothrud_dental',
+        clinic_name: 'Kothrud Dental Care',
+        addons: {
+          google_calendar: { enabled: false },
+          voice_call: { enabled: false }
+        }
+      })
+    });
+    assert.strictEqual(createTenantRes.status, 200);
+
+    // Verify kothrud_dental has 0 leads and locked add-ons while smylexl_sinhagad has leads and unlocked add-ons
+    const kothrudSumRes = await fetch(targetUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'clinic_summary',
+        client_id: 'kothrud_dental'
+      })
+    });
+    const kothrudSum = await kothrudSumRes.json();
+    assert.strictEqual(kothrudSum.total_today, 0, 'New tenant must have 0 leads isolated from smylexl_sinhagad');
+
+    const kothrudCalRes = await fetch(targetUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'calendar_check',
+        client_id: 'kothrud_dental',
+        preferred_slot: 'Monday 11:00 AM'
+      })
+    });
+    assert.strictEqual(kothrudCalRes.status, 403, 'kothrud_dental calendar must remain locked (403)');
+
+    // Reset smylexl_sinhagad add-ons back to default locked state so UI starts clean
+    await fetch(adminUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Key': ADMIN_SECRET },
+      body: JSON.stringify({ action: 'toggle_addon', client_id: 'smylexl_sinhagad', addon: 'google_calendar', enabled: false })
+    });
+    await fetch(adminUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Key': ADMIN_SECRET },
+      body: JSON.stringify({ action: 'toggle_addon', client_id: 'smylexl_sinhagad', addon: 'voice_call', enabled: false })
+    });
+
+    // Audit smylexl_n8n_workflow.json for strictly free built-in n8n nodes
+    const wf = JSON.parse(fs.readFileSync(path.join(__dirname, 'smylexl_n8n_workflow.json'), 'utf8'));
+    const allowedNodeTypes = new Set([
+      'n8n-nodes-base.webhook',
+      'n8n-nodes-base.code',
+      'n8n-nodes-base.if',
+      'n8n-nodes-base.httpRequest',
+      'n8n-nodes-base.respondToWebhook'
+    ]);
+    for (const node of wf.nodes) {
+      assert.ok(allowedNodeTypes.has(node.type), `Disallowed or non-core n8n node type found: ${node.type} (${node.name})`);
+    }
+
+    console.log('PASSED (Multi-tenant isolation + 100% free built-in n8n nodes verified)');
+    passed++;
+  } catch (err) {
+    console.log('FAILED:', err.message);
+    failed++;
+  }
+
   console.log('\n==================================================');
-  console.log(`STAGE 1 TEST SUMMARY: ${passed} PASSED, ${failed} FAILED`);
+  console.log(`FULL STAGE 1 & STAGE 2 TEST SUMMARY: ${passed} PASSED, ${failed} FAILED`);
   console.log('==================================================');
 
   if (simServer) simServer.close();

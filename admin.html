@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SmyleXL AI Receptionist – Agency Admin Console</title>
+  <meta name="description" content="Multi-tenant Agency Administration Console for SmyleXL AI Receptionist: tenant isolation, Google Calendar sync, and SIM-less Voice Calling add-on gating.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-canvas: #0b141a;
+      --bg-surface: #111b21;
+      --bg-elevated: #182229;
+      --bg-input: #202c33;
+      --border-line: #222d34;
+      --border-focus: #00a884;
+      --accent-teal: #00a884;
+      --accent-teal-hover: #02906f;
+      --text-primary: #e9edef;
+      --text-secondary: #8696a0;
+      --text-muted: #667781;
+      --status-green: #10b981;
+      --status-amber: #f59e0b;
+      --status-red: #ef4444;
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.5;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+      font-family: var(--font-mono);
+    }
+
+    /* Top Bar Contract: 3 zones */
+    header.top-bar {
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-line);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 32px;
+      flex-shrink: 0;
+    }
+
+    .brand-wordmark {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-primary);
+      text-decoration: none;
+      white-space: nowrap;
+      flex-shrink: 0;
+      letter-spacing: -0.01em;
+    }
+
+    nav.top-nav {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    nav.top-nav a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      white-space: nowrap;
+      transition: color 0.15s ease;
+    }
+
+    nav.top-nav a:hover,
+    nav.top-nav a.active {
+      color: var(--text-primary);
+      text-decoration: underline;
+      text-underline-offset: 6px;
+    }
+
+    .top-bar-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .btn {
+      background: var(--bg-input);
+      color: var(--text-primary);
+      border: 1px solid var(--border-line);
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn:hover {
+      background: #2a3942;
+      border-color: var(--accent-teal);
+    }
+
+    .btn.primary {
+      background: var(--accent-teal);
+      color: #0b141a;
+      border-color: var(--accent-teal);
+    }
+
+    .btn.primary:hover {
+      background: var(--accent-teal-hover);
+    }
+
+    .btn.danger {
+      background: rgba(239, 68, 68, 0.15);
+      color: #f87171;
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+
+    .btn.danger:hover {
+      background: rgba(239, 68, 68, 0.25);
+    }
+
+    /* Login Gate View */
+    .login-container {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .login-panel {
+      width: 100%;
+      max-width: 460px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-line);
+      border-radius: 10px;
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .login-panel h1 {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .login-panel p {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-group label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .form-input, .form-select {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-line);
+      border-radius: 6px;
+      padding: 10px 12px;
+      color: var(--text-primary);
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+    }
+
+    .form-input:focus, .form-select:focus {
+      border-color: var(--border-focus);
+    }
+
+    .form-input.mono {
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .alert-box {
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      display: none;
+    }
+
+    .alert-box.error {
+      display: block;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+    }
+
+    .alert-box.success {
+      display: block;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #6ee7b7;
+    }
+
+    /* Authenticated Workspace Layout */
+    .workspace-shell {
+      display: none;
+      grid-template-columns: 270px 1fr;
+      flex: 1;
+      min-height: calc(100vh - 58px);
+    }
+
+    .workspace-shell.authenticated {
+      display: grid;
+    }
+
+    aside.tenant-sidebar {
+      background: var(--bg-surface);
+      border-right: 1px solid var(--border-line);
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .sidebar-section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .tenant-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .tenant-item-btn {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 10px 12px;
+      color: var(--text-primary);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-family: inherit;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .tenant-item-btn:hover {
+      background: var(--bg-elevated);
+    }
+
+    .tenant-item-btn.active {
+      background: var(--bg-elevated);
+      border-color: var(--accent-teal);
+    }
+
+    .tenant-item-name {
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tenant-item-meta {
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+    }
+
+    main.admin-main {
+      padding: 24px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      overflow-y: auto;
+      max-width: 1240px;
+    }
+
+    /* Tenant Context Header */
+    .tenant-header-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border-line);
+    }
+
+    .tenant-title-group h1 {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .tenant-meta-line {
+      margin-top: 4px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .tenant-actions-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* KPI Strip */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+
+    .kpi-box {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-line);
+      border-radius: 8px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .kpi-box-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .kpi-box-value {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .kpi-box-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* Section Grid */
+    .admin-grid-2col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      align-items: stretch;
+    }
+
+    .surface-panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-line);
+      border-radius: 8px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-line);
+    }
+
+    .panel-header h2 {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .panel-status-text {
+      font-size: 12px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+    }
+
+    .panel-status-text.enabled {
+      color: var(--status-green);
+    }
+
+    .panel-status-text.locked {
+      color: var(--status-amber);
+    }
+
+    .panel-desc {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-line);
+      border-radius: 6px;
+    }
+
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    /* Data Tables */
+    .data-table-wrapper {
+      overflow-x: auto;
+    }
+
+    table.admin-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      text-align: left;
+    }
+
+    table.admin-table th {
+      padding: 10px 12px;
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      font-weight: 600;
+      border-bottom: 1px solid var(--border-line);
+      white-space: nowrap;
+    }
+
+    table.admin-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-line);
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    /* Create Tenant Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.7);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 480px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-line);
+      border-radius: 10px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    @media (max-width: 960px) {
+      html, body {
+        overflow-x: hidden;
+        max-width: 100vw;
+      }
+      header.top-bar {
+        flex-wrap: wrap;
+        gap: 12px;
+        padding: 12px 16px;
+      }
+      nav.top-nav {
+        flex-wrap: wrap;
+        gap: 14px;
+      }
+      .workspace-shell.authenticated {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      aside.tenant-sidebar {
+        border-right: none;
+        border-bottom: 1px solid var(--border-line);
+      }
+      main.admin-main {
+        padding: 16px;
+      }
+      .kpi-strip {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .admin-grid-2col,
+      .form-grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 3-Zone Top Bar Contract -->
+  <header class="top-bar">
+    <a href="/admin.html" class="brand-wordmark">SmyleXL Agency Console</a>
+    <nav class="top-nav" aria-label="Agency console navigation">
+      <a href="#tenants-section" class="active">Tenants</a>
+      <a href="#addons-section">Paid Add-ons</a>
+      <a href="#credentials-section">Integrations</a>
+      <a href="#telemetry-section">Call & Lead Logs</a>
+    </nav>
+    <div class="top-bar-actions">
+      <a href="/demo_ui.html" class="btn">Open Clinic Reception UI</a>
+      <button type="button" class="btn danger" id="logoutBtn" style="display:none;" onclick="logoutAdmin()">Sign Out</button>
+    </div>
+  </header>
+
+  <!-- Unauthenticated Login Gate -->
+  <section class="login-container" id="loginGateView">
+    <form class="login-panel" onsubmit="handleAdminLogin(event)">
+      <div>
+        <h1>Administrator Authentication</h1>
+        <p>Sign in with your server-side Agency Admin Secret Key to manage clinic tenants, toggle paid add-ons, and configure carrier credentials.</p>
+      </div>
+
+      <div id="loginErrorBox" class="alert-box"></div>
+
+      <div class="form-group">
+        <label for="adminEndpointInput">n8n Admin Webhook Endpoint</label>
+        <input
+          type="text"
+          id="adminEndpointInput"
+          class="form-input mono"
+          value="/webhook/smylexl-admin"
+          required
+        >
+      </div>
+
+      <div class="form-group">
+        <label for="adminSecretKeyInput">ADMIN_SECRET_KEY</label>
+        <input
+          type="password"
+          id="adminSecretKeyInput"
+          class="form-input mono"
+          placeholder="Enter server ADMIN_SECRET_KEY..."
+          required
+        >
+        <span style="font-size:11px;color:var(--text-muted);">Verified server-side by the n8n Admin Webhook. Never stored in localStorage.</span>
+      </div>
+
+      <button type="submit" class="btn primary" id="loginSubmitBtn">Verify & Unlock Console</button>
+    </form>
+  </section>
+
+  <!-- Authenticated Agency Workspace -->
+  <div class="workspace-shell" id="adminWorkspaceView">
+    <!-- Left Sidebar: Multi-Tenant Switcher -->
+    <aside class="tenant-sidebar" id="tenants-section">
+      <div class="sidebar-section-header">
+        <span>Clinic Tenants</span>
+        <button type="button" class="btn" style="padding:4px 10px;font-size:12px;" onclick="openNewTenantModal()">+ New Tenant</button>
+      </div>
+
+      <div class="tenant-list" id="tenantListContainer">
+        <!-- Populated dynamically -->
+      </div>
+
+      <div style="margin-top:auto;padding-top:16px;border-top:1px solid var(--border-line);font-size:12px;color:var(--text-secondary);">
+        <div>Active Admin Endpoint:</div>
+        <div class="tabular-nums" id="activeEndpointLabel" style="color:var(--accent-teal);font-size:11px;word-break:break-all;margin-top:4px;">/webhook/smylexl-admin</div>
+      </div>
+    </aside>
+
+    <!-- Main Content Viewport -->
+    <main class="admin-main">
+      <div id="globalToastBox" class="alert-box"></div>
+
+      <!-- Active Tenant Header -->
+      <section class="tenant-header-bar">
+        <div class="tenant-title-group">
+          <h1 id="selectedTenantName">SmyleXL Dental Clinic – Sinhagad Road, Pune</h1>
+          <div class="tenant-meta-line">
+            <span>Tenant ID: <strong class="tabular-nums" id="selectedTenantId">smylexl_sinhagad</strong></span>
+            <span>·</span>
+            <span>Plan: <strong id="selectedTenantPlan">Base (₹0 Core)</strong></span>
+            <span>·</span>
+            <span>Billing Status: <strong id="selectedTenantStatus">active</strong></span>
+          </div>
+        </div>
+
+        <div class="tenant-actions-group">
+          <button type="button" class="btn" id="toggleBillingStatusBtn" onclick="toggleTenantSuspension()">Suspend Tenant</button>
+          <button type="button" class="btn" onclick="refreshAdminData()">Refresh State</button>
+        </div>
+      </section>
+
+      <!-- Usage & Integration Health Metrics -->
+      <section class="kpi-strip" aria-label="Tenant usage metrics">
+        <div class="kpi-box">
+          <span class="kpi-box-label">Calendar Availability Checks</span>
+          <span class="kpi-box-value tabular-nums" id="metricCalChecks">0</span>
+          <span class="kpi-box-sub" id="metricCalBookSub">0 events booked</span>
+        </div>
+        <div class="kpi-box">
+          <span class="kpi-box-label">Voice Calls Dispatched</span>
+          <span class="kpi-box-value tabular-nums" id="metricVoiceCalls">0</span>
+          <span class="kpi-box-sub" id="metricAiCallbacksSub">0 urgent AI callbacks</span>
+        </div>
+        <div class="kpi-box">
+          <span class="kpi-box-label">Tenant Leads Captured</span>
+          <span class="kpi-box-value tabular-nums" id="metricTenantLeads">0</span>
+          <span class="kpi-box-sub">Isolated per tenant</span>
+        </div>
+        <div class="kpi-box">
+          <span class="kpi-box-label">Integration Health</span>
+          <span class="kpi-box-value tabular-nums" id="metricHealthSummary" style="font-size:16px;">Simulator Ready</span>
+          <span class="kpi-box-sub" id="metricHealthDetail">Apps Script URL not set</span>
+        </div>
+      </section>
+
+      <!-- Paid Add-ons Feature Gating (Stage 2) -->
+      <section class="admin-grid-2col" id="addons-section">
+        <!-- Paid Add-on 1: 2-Way Google Calendar -->
+        <div class="surface-panel">
+          <div class="panel-header">
+            <h2>Paid Add-on 1: 2-Way Google Calendar Sync</h2>
+            <span class="panel-status-text locked" id="calAddonStatusLabel">LOCKED (403)</span>
+          </div>
+          <p class="panel-desc">
+            Enables live free/busy slot verification in Asia/Kolkata (IST), double-booking conflict prevention, and automatic Calendar Event creation/rescheduling/cancellation via Google Apps Script CalendarApp.
+          </p>
+          <div class="toggle-row">
+            <div>
+              <div style="font-size:13px;font-weight:600;">Feature Gate: <code class="tabular-nums">google_calendar</code></div>
+              <div style="font-size:12px;color:var(--text-secondary);">Tier: ₹1,499/mo · Enforced server-side in n8n</div>
+            </div>
+            <button type="button" class="btn primary" id="toggleCalAddonBtn" onclick="toggleAddonGate('google_calendar')">
+              Enable Add-on
+            </button>
+          </div>
+        </div>
+
+        <!-- Paid Add-on 2: SIM-less Voice Calling -->
+        <div class="surface-panel">
+          <div class="panel-header">
+            <h2>Paid Add-on 2: SIM-less Voice Calling</h2>
+            <span class="panel-status-text locked" id="voiceAddonStatusLabel">LOCKED (403)</span>
+          </div>
+          <p class="panel-desc">
+            Unlocks automated AI Voice callbacks for urgent pain alerts and the WebRTC Browser Click-to-Call Dialer in the clinic dashboard (Twilio / Vapi / Exotel / Local Simulator) with Call_Logs sheet auditing.
+          </p>
+          <div class="toggle-row">
+            <div>
+              <div style="font-size:13px;font-weight:600;">Feature Gate: <code class="tabular-nums">voice_call</code></div>
+              <div style="font-size:12px;color:var(--text-secondary);">Tier: ₹2,499/mo + carrier mins · Enforced server-side</div>
+            </div>
+            <button type="button" class="btn primary" id="toggleVoiceAddonBtn" onclick="toggleAddonGate('voice_call')">
+              Enable Add-on
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Server-Side Integration Credentials Configuration -->
+      <section class="surface-panel" id="credentials-section">
+        <div class="panel-header">
+          <h2>Server-Side Integration & Telephony Credentials</h2>
+          <span style="font-size:12px;color:var(--text-secondary);">Stored strictly inside backend tenant state — never exposed to client UI</span>
+        </div>
+
+        <form onsubmit="saveTenantCredentials(event)" style="display:flex;flex-direction:column;gap:16px;">
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="credSheetsUrl">Google Apps Script Web App URL (Sheets + CalendarApp)</label>
+              <input type="url" id="credSheetsUrl" class="form-input mono" placeholder="https://script.google.com/macros/s/.../exec">
+            </div>
+            <div class="form-group">
+              <label for="credCalendarId">Google Calendar ID (Asia/Kolkata)</label>
+              <input type="text" id="credCalendarId" class="form-input mono" placeholder="primary or clinic@domain.com" value="primary">
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="credAppsScriptSecret">Apps Script Shared Secret (Optional)</label>
+              <input type="password" id="credAppsScriptSecret" class="form-input mono" placeholder="Leave blank or set APPS_SCRIPT_SECRET">
+            </div>
+            <div class="form-group">
+              <label for="credVoiceProvider">Voice Calling Provider</label>
+              <select id="credVoiceProvider" class="form-select">
+                <option value="simulator">Local Interactive Call Simulator (₹0 Testing)</option>
+                <option value="twilio">Twilio Programmable Voice & WebRTC</option>
+                <option value="vapi">Vapi.ai Automated Voice Receptionist</option>
+                <option value="exotel">Exotel India Cloud Telephony</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="credTwilioSid">Twilio Account SID / Vapi API Key / Exotel SID</label>
+              <input type="password" id="credTwilioSid" class="form-input mono" placeholder="AC... or vapi_... or exotel_sid">
+            </div>
+            <div class="form-group">
+              <label for="credTwilioToken">Twilio Auth Token / Vapi Assistant ID / Exotel Token</label>
+              <input type="password" id="credTwilioToken" class="form-input mono" placeholder="Auth token or Assistant ID">
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="credFromNumber">Outbound Caller ID / Phone Number (+91 / E.164)</label>
+              <input type="text" id="credFromNumber" class="form-input mono" placeholder="+1415... or +9120...">
+            </div>
+            <div class="form-group" style="justify-content:flex-end;">
+              <button type="submit" class="btn primary" style="margin-top:auto;">Save Server-Side Credentials</button>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <!-- Live Tenant Telemetry: Leads & Call Logs -->
+      <section class="admin-grid-2col" id="telemetry-section">
+        <div class="surface-panel">
+          <div class="panel-header">
+            <h2>Recent Tenant Appointments & Leads</h2>
+            <span class="tabular-nums" style="font-size:12px;color:var(--text-secondary);" id="leadsCountLabel">0 records</span>
+          </div>
+          <div class="data-table-wrapper">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Patient</th>
+                  <th>Phone</th>
+                  <th>Treatment</th>
+                  <th>Slot</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="adminLeadsTableBody">
+                <tr><td colspan="5" style="color:var(--text-secondary);">No leads recorded for this tenant yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="surface-panel">
+          <div class="panel-header">
+            <h2>Recent Voice Call Logs (<code class="tabular-nums">Call_Logs</code>)</h2>
+            <span class="tabular-nums" style="font-size:12px;color:var(--text-secondary);" id="callsCountLabel">0 calls</span>
+          </div>
+          <div class="data-table-wrapper">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Patient</th>
+                  <th>Phone</th>
+                  <th>Type</th>
+                  <th>Provider</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="adminCallsTableBody">
+                <tr><td colspan="5" style="color:var(--text-secondary);">No voice calls logged for this tenant yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Create New Tenant Modal -->
+  <div class="modal-backdrop" id="newTenantModalBackdrop" onclick="if(event.target===this) closeNewTenantModal()">
+    <div class="modal-box" role="dialog" aria-labelledby="newTenantModalTitle">
+      <div class="panel-header">
+        <h2 id="newTenantModalTitle">Provision New Clinic Tenant</h2>
+        <button type="button" class="btn" style="padding:4px 10px;" onclick="closeNewTenantModal()">Close</button>
+      </div>
+      <form onsubmit="handleCreateTenant(event)" style="display:flex;flex-direction:column;gap:14px;">
+        <div class="form-group">
+          <label for="newTenantIdInput">Tenant Client ID (slug)</label>
+          <input type="text" id="newTenantIdInput" class="form-input mono" placeholder="e.g. kothrud_dental_pune" required>
+        </div>
+        <div class="form-group">
+          <label for="newTenantNameInput">Clinic Display Name</label>
+          <input type="text" id="newTenantNameInput" class="form-input" placeholder="e.g. SmyleXL Dental – Kothrud Branch" required>
+        </div>
+        <div class="form-group">
+          <label for="newTenantPlanInput">Subscription Plan</label>
+          <select id="newTenantPlanInput" class="form-select">
+            <option value="Base (₹0 Core)">Base (₹0 Core)</option>
+            <option value="Growth (Calendar Sync)">Growth (Calendar Sync)</option>
+            <option value="Pro (Calendar + Voice AI)">Pro (Calendar + Voice AI)</option>
+          </select>
+        </div>
+        <button type="submit" class="btn primary">Create Isolated Tenant</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // In-memory admin session state (never persisted to localStorage)
+    let adminMemoryKey = '';
+    let adminWebhookUrl = '/webhook/smylexl-admin';
+    let allTenants = [];
+    let selectedClientId = 'smylexl_sinhagad';
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(msg, type = 'success') {
+      const box = document.getElementById('globalToastBox');
+      box.className = `alert-box ${type}`;
+      box.textContent = msg;
+      setTimeout(() => {
+        if (box.textContent === msg) {
+          box.className = 'alert-box';
+          box.textContent = '';
+        }
+      }, 4500);
+    }
+
+    async function callAdminApi(payload) {
+      const response = await fetch(adminWebhookUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Admin-Key': adminMemoryKey
+        },
+        body: JSON.stringify(payload)
+      });
+      const data = await response.json();
+      if (!response.ok || data.status === 'error') {
+        throw new Error(data.error || `HTTP ${response.status}`);
+      }
+      return data;
+    }
+
+    async function handleAdminLogin(e) {
+      e.preventDefault();
+      const errBox = document.getElementById('loginErrorBox');
+      errBox.className = 'alert-box';
+      errBox.textContent = '';
+
+      adminWebhookUrl = document.getElementById('adminEndpointInput').value.trim() || '/webhook/smylexl-admin';
+      adminMemoryKey = document.getElementById('adminSecretKeyInput').value.trim();
+
+      try {
+        const data = await callAdminApi({ action: 'list_tenants', client_id: selectedClientId });
+        document.getElementById('adminSecretKeyInput').value = '';
+        document.getElementById('loginGateView').style.display = 'none';
+        document.getElementById('adminWorkspaceView').classList.add('authenticated');
+        document.getElementById('logoutBtn').style.display = 'inline-flex';
+        document.getElementById('activeEndpointLabel').textContent = adminWebhookUrl;
+        renderAdminWorkspace(data);
+      } catch (err) {
+        adminMemoryKey = '';
+        errBox.className = 'alert-box error';
+        errBox.textContent = err.message || 'Authentication failed';
+      }
+    }
+
+    function logoutAdmin() {
+      adminMemoryKey = '';
+      allTenants = [];
+      document.getElementById('adminWorkspaceView').classList.remove('authenticated');
+      document.getElementById('loginGateView').style.display = 'flex';
+      document.getElementById('logoutBtn').style.display = 'none';
+    }
+
+    async function refreshAdminData() {
+      if (!adminMemoryKey) return;
+      try {
+        const data = await callAdminApi({ action: 'list_tenants', client_id: selectedClientId });
+        renderAdminWorkspace(data);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function selectTenant(clientId) {
+      selectedClientId = clientId;
+      refreshAdminData();
+    }
+
+    function renderAdminWorkspace(data) {
+      allTenants = data.tenants || [];
+      if (!allTenants.find(t => t.client_id === selectedClientId) && allTenants.length > 0) {
+        selectedClientId = allTenants[0].client_id;
+      }
+
+      // Render Sidebar List
+      const listEl = document.getElementById('tenantListContainer');
+      listEl.innerHTML = allTenants.map(t => {
+        const isActive = t.client_id === selectedClientId;
+        const calFlag = t.addons?.google_calendar?.enabled ? 'CAL:ON' : 'CAL:OFF';
+        const voiceFlag = t.addons?.voice_call?.enabled ? 'VOICE:ON' : 'VOICE:OFF';
+        return `
+          <button type="button" class="tenant-item-btn ${isActive ? 'active' : ''}" onclick="selectTenant('${escapeHtml(t.client_id)}')">
+            <div class="tenant-item-name">${escapeHtml(t.clinic_name)}</div>
+            <div class="tenant-item-meta">${escapeHtml(t.client_id)} · ${calFlag} · ${voiceFlag}</div>
+          </button>
+        `;
+      }).join('');
+
+      const current = allTenants.find(t => t.client_id === selectedClientId);
+      if (!current) return;
+
+      document.getElementById('selectedTenantName').textContent = current.clinic_name;
+      document.getElementById('selectedTenantId').textContent = current.client_id;
+      document.getElementById('selectedTenantPlan').textContent = current.plan || 'Base (₹0 Core)';
+      document.getElementById('selectedTenantStatus').textContent = current.billing_status || 'active';
+
+      const suspendBtn = document.getElementById('toggleBillingStatusBtn');
+      if (current.billing_status === 'suspended') {
+        suspendBtn.textContent = 'Reactivate Tenant';
+        suspendBtn.className = 'btn primary';
+      } else {
+        suspendBtn.textContent = 'Suspend Tenant';
+        suspendBtn.className = 'btn danger';
+      }
+
+      // KPIs
+      const usage = current.usage || {};
+      document.getElementById('metricCalChecks').textContent = usage.calendar_checks || 0;
+      document.getElementById('metricCalBookSub').textContent = `${usage.calendar_booked || 0} events booked`;
+      document.getElementById('metricVoiceCalls').textContent = usage.voice_calls || 0;
+      document.getElementById('metricAiCallbacksSub').textContent = `${usage.ai_callbacks || 0} urgent AI callbacks`;
+      document.getElementById('metricTenantLeads').textContent = usage.total_leads || 0;
+
+      const sec = current.secrets_status || {};
+      document.getElementById('metricHealthSummary').textContent = sec.has_sheets_url
+        ? 'Live Apps Script'
+        : 'Local Simulator';
+      document.getElementById('metricHealthDetail').textContent =
+        `Provider: ${(sec.voice_provider || 'simulator').toUpperCase()} · Cal: ${sec.calendar_id || 'primary'}`;
+
+      // Add-on 1 state
+      const calEnabled = Boolean(current.addons?.google_calendar?.enabled);
+      const calStatusEl = document.getElementById('calAddonStatusLabel');
+      const calBtnEl = document.getElementById('toggleCalAddonBtn');
+      calStatusEl.textContent = calEnabled ? 'ACTIVE (UNLOCKED)' : 'LOCKED (403)';
+      calStatusEl.className = `panel-status-text ${calEnabled ? 'enabled' : 'locked'}`;
+      calBtnEl.textContent = calEnabled ? 'Lock Google Calendar' : 'Enable Google Calendar';
+      calBtnEl.className = calEnabled ? 'btn danger' : 'btn primary';
+
+      // Add-on 2 state
+      const voiceEnabled = Boolean(current.addons?.voice_call?.enabled);
+      const voiceStatusEl = document.getElementById('voiceAddonStatusLabel');
+      const voiceBtnEl = document.getElementById('toggleVoiceAddonBtn');
+      voiceStatusEl.textContent = voiceEnabled ? 'ACTIVE (UNLOCKED)' : 'LOCKED (403)';
+      voiceStatusEl.className = `panel-status-text ${voiceEnabled ? 'enabled' : 'locked'}`;
+      voiceBtnEl.textContent = voiceEnabled ? 'Lock Voice Calling' : 'Enable Voice Calling';
+      voiceBtnEl.className = voiceEnabled ? 'btn danger' : 'btn primary';
+
+      document.getElementById('credCalendarId').value = sec.calendar_id || 'primary';
+      document.getElementById('credVoiceProvider').value = sec.voice_provider || 'simulator';
+
+      // Render Recent Leads Table
+      const leads = data.recent_leads || [];
+      document.getElementById('leadsCountLabel').textContent = `${leads.length} records`;
+      const leadsTbody = document.getElementById('adminLeadsTableBody');
+      if (leads.length === 0) {
+        leadsTbody.innerHTML = '<tr><td colspan="5" style="color:var(--text-secondary);">No leads recorded for this tenant yet.</td></tr>';
+      } else {
+        leadsTbody.innerHTML = leads.map(l => `
+          <tr>
+            <td><strong>${escapeHtml(l.patient_name)}</strong></td>
+            <td class="tabular-nums">${escapeHtml(l.patient_phone)}</td>
+            <td>${escapeHtml(l.treatment_needed)}</td>
+            <td>${escapeHtml(l.preferred_slot)}</td>
+            <td>${escapeHtml(l.booking_status)}</td>
+          </tr>
+        `).join('');
+      }
+
+      // Render Recent Calls Table
+      const calls = data.recent_calls || [];
+      document.getElementById('callsCountLabel').textContent = `${calls.length} calls`;
+      const callsTbody = document.getElementById('adminCallsTableBody');
+      if (calls.length === 0) {
+        callsTbody.innerHTML = '<tr><td colspan="5" style="color:var(--text-secondary);">No voice calls logged for this tenant yet.</td></tr>';
+      } else {
+        callsTbody.innerHTML = calls.map(c => `
+          <tr>
+            <td><strong>${escapeHtml(c.patient_name)}</strong></td>
+            <td class="tabular-nums">${escapeHtml(c.patient_phone)}</td>
+            <td>${escapeHtml(c.call_type)}</td>
+            <td>${escapeHtml(c.provider)}</td>
+            <td>${escapeHtml(c.call_status)}</td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    async function toggleAddonGate(addonName) {
+      const current = allTenants.find(t => t.client_id === selectedClientId);
+      if (!current) return;
+      const currentlyEnabled = Boolean(current.addons?.[addonName]?.enabled);
+      const nextState = !currentlyEnabled;
+      const provider = document.getElementById('credVoiceProvider').value;
+
+      try {
+        const res = await callAdminApi({
+          action: 'toggle_addon',
+          client_id: selectedClientId,
+          addon: addonName,
+          enabled: nextState,
+          provider: addonName === 'voice_call' ? provider : undefined
+        });
+        showToast(res.message || `${addonName} updated`);
+        await refreshAdminData();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function toggleTenantSuspension() {
+      const current = allTenants.find(t => t.client_id === selectedClientId);
+      if (!current) return;
+      const nextStatus = current.billing_status === 'suspended' ? 'active' : 'suspended';
+      try {
+        const res = await callAdminApi({
+          action: 'set_billing_status',
+          client_id: selectedClientId,
+          billing_status: nextStatus
+        });
+        showToast(res.message || `Tenant billing status set to ${nextStatus}`);
+        await refreshAdminData();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function saveTenantCredentials(e) {
+      e.preventDefault();
+      const provider = document.getElementById('credVoiceProvider').value;
+      const sidOrKey = document.getElementById('credTwilioSid').value.trim();
+      const tokenOrAsst = document.getElementById('credTwilioToken').value.trim();
+      const fromNum = document.getElementById('credFromNumber').value.trim();
+
+      const secrets = {
+        calendar_id: document.getElementById('credCalendarId').value.trim() || 'primary',
+        voice_provider: provider
+      };
+
+      const sheetsUrl = document.getElementById('credSheetsUrl').value.trim();
+      if (sheetsUrl) secrets.sheets_webhook_url = sheetsUrl;
+
+      const scriptSecret = document.getElementById('credAppsScriptSecret').value.trim();
+      if (scriptSecret) secrets.apps_script_secret = scriptSecret;
+
+      if (provider === 'twilio') {
+        if (sidOrKey) secrets.twilio_account_sid = sidOrKey;
+        if (tokenOrAsst) secrets.twilio_auth_token = tokenOrAsst;
+        if (fromNum) secrets.twilio_from_number = fromNum;
+      } else if (provider === 'vapi') {
+        if (sidOrKey) secrets.vapi_api_key = sidOrKey;
+        if (tokenOrAsst) secrets.vapi_assistant_id = tokenOrAsst;
+        if (fromNum) secrets.vapi_phone_number_id = fromNum;
+      } else if (provider === 'exotel') {
+        if (sidOrKey) secrets.exotel_sid = sidOrKey;
+        if (tokenOrAsst) {
+          secrets.exotel_api_key = tokenOrAsst;
+          secrets.exotel_api_token = tokenOrAsst;
+        }
+        if (fromNum) secrets.exotel_caller_id = fromNum;
+      }
+
+      try {
+        const res = await callAdminApi({
+          action: 'update_keys',
+          client_id: selectedClientId,
+          secrets
+        });
+        document.getElementById('credTwilioSid').value = '';
+        document.getElementById('credTwilioToken').value = '';
+        document.getElementById('credAppsScriptSecret').value = '';
+        showToast(res.message || 'Credentials saved server-side');
+        await refreshAdminData();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function openNewTenantModal() {
+      document.getElementById('newTenantModalBackdrop').classList.add('open');
+    }
+
+    function closeNewTenantModal() {
+      document.getElementById('newTenantModalBackdrop').classList.remove('open');
+    }
+
+    async function handleCreateTenant(e) {
+      e.preventDefault();
+      const cid = document.getElementById('newTenantIdInput').value.trim();
+      const cname = document.getElementById('newTenantNameInput').value.trim();
+      const plan = document.getElementById('newTenantPlanInput').value;
+      if (!cid || !cname) return;
+
+      try {
+        await callAdminApi({
+          action: 'upsert_tenant',
+          client_id: cid,
+          clinic_name: cname,
+          plan: plan,
+          billing_status: 'active'
+        });
+        document.getElementById('newTenantIdInput').value = '';
+        document.getElementById('newTenantNameInput').value = '';
+        closeNewTenantModal();
+        selectedClientId = cid.toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+        showToast(`Provisioned tenant ${selectedClientId}`);
+        await refreshAdminData();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+  </script>
+</body>
+</html>

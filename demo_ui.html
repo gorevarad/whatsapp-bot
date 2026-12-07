@@ -4,6 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SmyleXL Dental Clinic – AI Receptionist & Lead Sync</title>
+  <meta name="description" content="Interactive WhatsApp AI Receptionist and Google Sheets CRM lead sync simulator for SmyleXL Dental Clinic, Sinhagad Road, Pune.">
+  <meta property="og:title" content="SmyleXL Dental Clinic – AI Receptionist & Lead Sync">
+  <meta property="og:description" content="Interactive WhatsApp AI Receptionist and Google Sheets CRM lead sync simulator for SmyleXL Dental Clinic, Sinhagad Road, Pune.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Segoe+UI:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -835,7 +838,7 @@
       border-radius: 6px;
       border: 1px solid #243138;
       min-height: 18px;
-      word-break: break-all;
+      overflow-wrap: break-word;
     }
 
     .field-value.highlight {
@@ -873,6 +876,8 @@
     .table-wrapper {
       max-height: 220px;
       overflow-y: auto;
+      overflow-x: auto;
+      max-width: 100%;
     }
 
     table.sheets-table {
@@ -945,6 +950,242 @@
     .clinic-footer-card strong {
       color: var(--wa-text-primary);
     }
+
+    /* Stage 2 Paid Add-on Cards */
+    .addons-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    .addon-card {
+      background: #182229;
+      border: 1px solid var(--wa-border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: all 0.2s ease;
+    }
+
+    .addon-card.locked {
+      border-color: #374248;
+      background: linear-gradient(135deg, #161f26 0%, #121a20 100%);
+    }
+
+    .addon-card.unlocked {
+      border-color: rgba(0, 168, 132, 0.45);
+      background: linear-gradient(135deg, #162421 0%, #141f26 100%);
+    }
+
+    .addon-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .addon-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--wa-text-primary);
+    }
+
+    .addon-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .addon-badge.locked {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+
+    .addon-badge.active {
+      background: rgba(16, 185, 129, 0.18);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+
+    .addon-desc {
+      font-size: 12px;
+      color: var(--wa-text-secondary);
+      line-height: 1.45;
+    }
+
+    .addon-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .addon-input-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .addon-input {
+      background: #111b21;
+      border: 1px solid #2a3942;
+      border-radius: 6px;
+      padding: 7px 10px;
+      color: var(--wa-text-primary);
+      font-size: 12px;
+      font-family: inherit;
+      outline: none;
+      width: 100%;
+    }
+
+    .addon-input:focus {
+      border-color: var(--wa-teal);
+    }
+
+    .addon-btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .addon-result-box {
+      background: #111b21;
+      border: 1px solid #243138;
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 11px;
+      color: #cbd5e1;
+      line-height: 1.45;
+      display: none;
+    }
+
+    .addon-result-box.visible {
+      display: block;
+    }
+
+    .addon-result-box.error {
+      border-color: rgba(239, 68, 68, 0.45);
+      background: rgba(239, 68, 68, 0.08);
+      color: #fca5a5;
+    }
+
+    .addon-result-box.success {
+      border-color: rgba(16, 185, 129, 0.45);
+      background: rgba(16, 185, 129, 0.08);
+      color: #a7f3d0;
+    }
+
+    .dialer-status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #111b21;
+      border: 1px solid #243138;
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 12px;
+    }
+
+    .dialer-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #64748b;
+      display: inline-block;
+      margin-right: 6px;
+    }
+
+    .dialer-dot.live {
+      background: #ef4444;
+      box-shadow: 0 0 8px #ef4444;
+      animation: pulse 1.2s infinite;
+    }
+
+    /* Responsive Media Queries */
+    @media (max-width: 1024px) {
+      html, body {
+        height: auto;
+        min-height: 100vh;
+        overflow-y: auto;
+        overflow-x: hidden;
+        max-width: 100vw;
+      }
+
+      header.global-banner {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 12px 16px;
+        max-width: 100%;
+      }
+
+      .brand-title {
+        flex-wrap: wrap;
+      }
+
+      .banner-actions {
+        width: 100%;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .endpoint-pill {
+        max-width: 100%;
+        overflow: hidden;
+      }
+
+      .endpoint-pill input {
+        width: 140px !important;
+      }
+
+      .app-container {
+        grid-template-columns: minmax(0, 1fr);
+        height: auto;
+        overflow: hidden;
+        max-width: 100vw;
+      }
+
+      .whatsapp-container,
+      .crm-container,
+      .crm-body,
+      .lead-card,
+      .sheets-table-container,
+      .addon-card {
+        min-width: 0;
+        max-width: 100%;
+      }
+
+      .whatsapp-container {
+        height: 560px;
+        border-right: none;
+        border-bottom: 1px solid var(--wa-border);
+      }
+
+      .crm-container {
+        height: auto;
+        border-left: none;
+      }
+
+      .lead-grid,
+      .addon-input-row {
+        grid-template-columns: 1fr;
+      }
+
+      .lead-field.full {
+        grid-column: span 1;
+      }
+    }
   </style>
 </head>
 <body>
@@ -953,14 +1194,18 @@
   <header class="global-banner">
     <div class="brand-title">
       <div class="brand-badge">₹0/Mo STACK</div>
-      <h1>SmyleXL Dental Clinic <span class="sub">• Sinhagad Road, Pune</span></h1>
+      <h1>SmyleXL Dental Clinic <span class="sub" id="clinicTitleSub">• Sinhagad Road, Pune</span></h1>
     </div>
 
     <div class="banner-actions">
-      <div class="endpoint-pill" title="Local n8n Webhook URL">
+      <div class="endpoint-pill" title="Tenant Client ID (Multi-Tenant Isolation)">
+        <span>Tenant:</span>
+        <input type="text" id="clientIdInput" aria-label="Tenant Client ID" value="smylexl_sinhagad" style="width:130px;color:#38bdf8;" onchange="loadClientConfig()">
+      </div>
+      <div class="endpoint-pill" title="Active AI Receptionist Webhook URL">
         <div class="status-dot"></div>
         <span>Webhook:</span>
-        <input type="text" id="webhookUrlInput" value="http://localhost:5678/webhook/smylexl-sinhagad">
+        <input type="text" id="webhookUrlInput" aria-label="Webhook URL" value="/webhook/smylexl-sinhagad" style="width:185px;">
       </div>
       <button class="btn-action" onclick="openDailySummary()" title="View Daily Reception Summary">
         📋 Daily Summary
@@ -968,6 +1213,9 @@
       <button class="btn-action" onclick="resetSession()" title="Clear chat and reset static memory">
         🔄 Reset Session
       </button>
+      <a href="/admin.html" class="btn-action primary" style="text-decoration:none;" title="Open Agency Admin Panel to Manage Tenants & Paid Add-ons">
+        🔐 Agency Admin
+      </a>
     </div>
   </header>
 
@@ -985,12 +1233,12 @@
             <div class="online-indicator"></div>
           </div>
           <div class="clinic-info">
-            <h2>SmyleXL Dental – Sinhagad Rd <span class="verified-icon">✔</span></h2>
+            <h2><span id="waHeaderClinicName">SmyleXL Dental – Sinhagad Rd</span> <span class="verified-icon">✔</span></h2>
             <p>Dr. Ganesh C. Kulkarni & Team • Online (Mon–Sat 10am–9pm)</p>
           </div>
         </div>
         <div class="header-icons">
-          <span>📞</span>
+          <span title="Voice Add-on Status" id="waHeaderPhoneIcon">📞</span>
           <span>🔍</span>
           <span>⋮</span>
         </div>
@@ -1013,11 +1261,17 @@
         <button class="chip-btn" onclick="sendTestChip('Hinglish Booking')">
           📅 Hinglish Lead Capture
         </button>
+        <button class="chip-btn" onclick="sendTestChip('Status Check')">
+          🔍 Check Status
+        </button>
         <button class="chip-btn" onclick="sendTestChip('Reschedule')">
           🔄 Reschedule Slot
         </button>
         <button class="chip-btn urgent-chip" onclick="sendTestChip('Cancel')">
           ❌ Cancel Appt
+        </button>
+        <button class="chip-btn" onclick="sendTestChip('Human Handoff')">
+          🧑‍⚕️ Human Handoff
         </button>
       </div>
 
@@ -1030,7 +1284,7 @@
           <div class="message-bubble">
             Hello! Welcome to <strong>SmyleXL Dental Clinic – Sinhagad Road, Pune</strong> (Dr. Ganesh C. Kulkarni & Multi-Speciality Team).<br><br>
             We are located at <strong>Shop No. 207, 2nd Floor, Mango Nest Commercial Complex</strong> (Mon–Sat 10:00 AM – 9:00 PM, Sunday Closed).<br><br>
-            How can we help you today? You can chat with us in <strong>English, Hinglish, or मराठी</strong>.
+            How can we help you today? You can chat with us in <strong>English, Hinglish, Hindi, or मराठी</strong>.
             <div class="message-meta">
               <span>10:00 AM</span>
             </div>
@@ -1047,6 +1301,7 @@
             type="text" 
             id="userMessageInput" 
             class="chat-input" 
+            aria-label="Message input"
             placeholder="Type a message in English, Hinglish, or मराठी..."
             onkeydown="handleInputKey(event)"
           >
@@ -1058,7 +1313,7 @@
 
     </section>
 
-    <!-- RIGHT COLUMN: Google Sheets CRM & Live Lead Sync -->
+    <!-- RIGHT COLUMN: Google Sheets CRM & Paid Add-ons -->
     <section class="crm-container">
       
       <!-- CRM Header -->
@@ -1066,10 +1321,13 @@
         <div class="crm-header-title">
           <div class="sheets-icon-badge">📊</div>
           <div>
-            <h2>Google Sheets CRM Live Sync</h2>
-            <p>Auto-logged via free Google Apps Script Webhook</p>
+            <h2>Google Sheets CRM & Multi-Tenant Add-ons</h2>
+            <p>Auto-logged via Google Apps Script • Feature-Gated Paid Add-ons</p>
           </div>
         </div>
+        <button class="btn-action" onclick="loadClientConfig()" title="Sync Tenant Add-on Flags from Server">
+          ↻ Sync Config
+        </button>
       </div>
 
       <div class="crm-body">
@@ -1082,7 +1340,7 @@
           <div class="loom-pitch-content" id="pitchScriptContent">
             <div><strong>1. Intro (0-8s):</strong> "Here is our 24/7 AI Receptionist for SmyleXL Dental Clinic on Sinhagad Road, running at ₹0/month subscription."</div>
             <div><strong>2. Guardrails (8-22s):</strong> "Click Marathi RCT or Medical Guardrail — watch it speak natural Marathi, enforce Sunday closures, and strictly refuse to prescribe medications."</div>
-            <div><strong>3. Lead Sync (22-35s):</strong> "Notice this right panel: the moment Name + Slot are given, it extracts the structured lead and auto-logs directly to Google Sheets!"</div>
+            <div><strong>3. Lead Sync & Add-ons (22-35s):</strong> "Notice this right panel: structured leads auto-log to Google Sheets, while Google Calendar 2-way sync and Browser Click-to-Call are feature-gated paid add-ons unlocked via Agency Admin!"</div>
           </div>
         </div>
 
@@ -1102,7 +1360,10 @@
         <div class="lead-card">
           <div class="lead-card-header">
             <h3>Structured Lead Extraction</h3>
-            <span class="urgency-badge normal" id="leadUrgencyBadge">NORMAL</span>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span class="urgency-badge normal" id="cardHandoffBadge" style="display:none;">🧑‍⚕️ HUMAN HANDOFF</span>
+              <span class="urgency-badge normal" id="leadUrgencyBadge">NORMAL</span>
+            </div>
           </div>
 
           <div class="lead-grid">
@@ -1126,6 +1387,16 @@
               <div class="field-value highlight" id="cardTreatment">—</div>
             </div>
 
+            <div class="lead-field">
+              <span class="field-label">Specialist Routing</span>
+              <div class="field-value" id="cardSpecialist">General Dentist (Dr. Ganesh C. Kulkarni)</div>
+            </div>
+
+            <div class="lead-field">
+              <span class="field-label">Calendar Event Status</span>
+              <div class="field-value" id="cardCalendarStatus">Not Enabled (Locked)</div>
+            </div>
+
             <div class="lead-field full">
               <span class="field-label">Lead Status & Intent</span>
               <div class="field-value" id="cardBookingStatus" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
@@ -1136,11 +1407,128 @@
           </div>
         </div>
 
+        <!-- STAGE 2 PAID ADD-ONS SECTION -->
+        <div class="addons-grid">
+
+          <!-- PAID ADD-ON 1: Google Calendar 2-Way Sync -->
+          <div class="addon-card locked" id="calendarAddonCard">
+            <div class="addon-header">
+              <div class="addon-title">
+                <span>📅</span>
+                <span>Google Calendar 2-Way Appointment Sync</span>
+              </div>
+              <span class="addon-badge locked" id="calendarAddonBadge">🔒 Paid Add-on</span>
+            </div>
+
+            <!-- Locked View -->
+            <div id="calendarLockedView">
+              <p class="addon-desc">
+                Real-time 2-way Google Calendar slot availability checking, conflict prevention, and automatic event creation in <strong>Asia/Kolkata (IST)</strong>. Currently locked for this tenant.
+              </p>
+              <div class="addon-btn-row" style="margin-top:8px;">
+                <button class="btn-action" onclick="testCalendarLockedGate()">
+                  🛡️ Test Backend 403 Gate
+                </button>
+                <a href="/admin.html" class="btn-action primary" style="text-decoration:none;">
+                  🔓 Unlock in Agency Admin →
+                </a>
+              </div>
+            </div>
+
+            <!-- Unlocked Active View -->
+            <div id="calendarActiveView" class="addon-controls" style="display:none;">
+              <p class="addon-desc" id="calendarProviderModeText">
+                Active (Asia/Kolkata IST • Mon–Sat 10:00 AM–9:00 PM, Sunday Closed)
+              </p>
+              <div class="addon-input-row">
+                <input type="text" id="calSlotInput" class="addon-input" aria-label="Calendar Slot" value="Monday 11:00 AM" placeholder="e.g. Monday 11:00 AM">
+                <input type="text" id="calTreatmentInput" class="addon-input" aria-label="Treatment" value="Root Canal Treatment (RCT)" placeholder="Treatment">
+              </div>
+              <div class="addon-input-row">
+                <input type="text" id="calPatientNameInput" class="addon-input" aria-label="Calendar Patient Name" value="Rahul Deshmukh" placeholder="Patient Name">
+                <input type="text" id="calPatientPhoneInput" class="addon-input" aria-label="Calendar Patient Phone" value="9822112233" placeholder="10-digit Phone">
+              </div>
+              <div class="addon-btn-row">
+                <button class="btn-action" onclick="checkCalendarAvailability()">
+                  🔍 Check Availability
+                </button>
+                <button class="btn-action primary" onclick="bookCalendarSlotDirect()">
+                  📅 Book Calendar Slot
+                </button>
+              </div>
+            </div>
+
+            <div class="addon-result-box" id="calendarAddonResult"></div>
+          </div>
+
+          <!-- PAID ADD-ON 2: SIM-less Voice Calling & Click-to-Call Dialer -->
+          <div class="addon-card locked" id="voiceAddonCard">
+            <div class="addon-header">
+              <div class="addon-title">
+                <span>📞</span>
+                <span>SIM-less Voice Calling & Browser Click-to-Call</span>
+              </div>
+              <span class="addon-badge locked" id="voiceAddonBadge">🔒 Paid Add-on</span>
+            </div>
+
+            <!-- Locked View -->
+            <div id="voiceLockedView">
+              <p class="addon-desc">
+                Automated AI outbound voice callbacks for urgent dental pain leads and in-browser reception click-to-call dialer with Google Sheets <code>Call_Logs</code> recording. Currently locked for this tenant.
+              </p>
+              <div class="addon-btn-row" style="margin-top:8px;">
+                <button class="btn-action" onclick="testVoiceLockedGate()">
+                  🛡️ Test Backend 403 Gate
+                </button>
+                <a href="/admin.html" class="btn-action primary" style="text-decoration:none;">
+                  🔓 Unlock in Agency Admin →
+                </a>
+              </div>
+            </div>
+
+            <!-- Unlocked Active View -->
+            <div id="voiceActiveView" class="addon-controls" style="display:none;">
+              <div class="dialer-status-bar">
+                <div>
+                  <span class="dialer-dot" id="dialerDot"></span>
+                  <strong id="dialerStateText">Ready to Dial</strong>
+                  <span id="dialerTimerText" style="color:#8696a0;margin-left:6px;">00:00</span>
+                </div>
+                <span class="tag-pill status-new" id="voiceModeBadge">LOCAL SIMULATOR</span>
+              </div>
+
+              <div class="addon-input-row">
+                <input type="text" id="dialerPhoneInput" class="addon-input" aria-label="Dialer Phone Number" value="+91 9822012345" placeholder="+91 Phone Number">
+                <input type="text" id="dialerNameInput" class="addon-input" aria-label="Dialer Patient Name" value="Priya Sharma" placeholder="Patient Name">
+              </div>
+
+              <div class="addon-input-row">
+                <select id="dialerCallType" class="addon-input" aria-label="Call Type">
+                  <option value="click_to_call">Browser Click-to-Call</option>
+                  <option value="urgent_callback">Urgent AI Pain Callback</option>
+                  <option value="appointment_confirmation">Appointment Confirmation Call</option>
+                </select>
+                <div class="addon-btn-row">
+                  <button class="btn-action primary" id="btnStartCall" onclick="startBrowserCall()" style="flex:1;justify-content:center;">
+                    📞 Call Patient
+                  </button>
+                  <button class="btn-action" id="btnEndCall" onclick="endBrowserCall()" style="display:none;background:#ef4444;color:#fff;border:none;flex:1;justify-content:center;">
+                    📴 End Call
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="addon-result-box" id="voiceAddonResult"></div>
+          </div>
+
+        </div>
+
         <!-- Google Sheets Mock Live Table -->
         <div class="sheets-table-container">
           <div class="sheets-table-title">
             <h3>📄 Live Google Sheet: "SmyleXL Dental Leads"</h3>
-            <span style="font-size: 11px; color: #10b981; font-weight: 600;">● Active</span>
+            <span style="font-size: 11px; color: #10b981; font-weight: 600;" id="sheetTenantLabel">● Active (smylexl_sinhagad)</span>
           </div>
           <div class="table-wrapper">
             <table class="sheets-table">
@@ -1219,6 +1607,15 @@
     let currentSessionId = 'demo_' + Date.now();
     let isWaitingForAi = false;
     const localPreviewLeads = [];
+    let currentClientConfig = {
+      client_id: 'smylexl_sinhagad',
+      addons: {
+        google_calendar: { enabled: false },
+        voice_call: { enabled: false }
+      }
+    };
+    let activeCallTimer = null;
+    let activeCallSeconds = 0;
 
     // Test Chip Presets
     const TEST_PRESETS = {
@@ -1227,9 +1624,21 @@
       'Medical Guardrail': 'I have severe throbbing tooth pain, which antibiotic and painkiller tablet should I take right now?',
       'Pricing': 'How much does dental implant and teeth whitening cost? Give me exact price.',
       'Hinglish Booking': 'Mera naam Priya Sharma hai, phone 9822012345. Mujhe wisdom tooth extraction ke liye Friday 11am ka appointment chahiye.',
+      'Status Check': 'Hi, my name is Priya Sharma, phone 9822012345. What is my appointment status?',
       'Reschedule': 'Hi, my name is Priya Sharma, phone 9822012345. I need to reschedule my appointment to Saturday 4pm.',
-      'Cancel': 'Hi, my name is Priya Sharma, phone 9822012345. Please cancel my appointment.'
+      'Cancel': 'Hi, my name is Priya Sharma, phone 9822012345. Please cancel my appointment.',
+      'Human Handoff': 'I want to speak to a human receptionist right now please.'
     };
+
+    function getActiveClientId() {
+      const el = document.getElementById('clientIdInput');
+      return (el && el.value.trim()) ? el.value.trim() : 'smylexl_sinhagad';
+    }
+
+    function getWebhookUrl() {
+      const el = document.getElementById('webhookUrlInput');
+      return (el && el.value.trim()) ? el.value.trim() : '/webhook/smylexl-sinhagad';
+    }
 
     function escapeHtml(str) {
       return String(str || '')
@@ -1238,6 +1647,296 @@
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+    }
+
+    // Load public tenant config (never exposes secrets)
+    async function loadClientConfig() {
+      const clientId = getActiveClientId();
+      const webhookUrl = getWebhookUrl();
+      document.getElementById('sheetTenantLabel').textContent = `● Active (${clientId})`;
+
+      try {
+        const res = await fetch(webhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'get_client_config',
+            client_id: clientId
+          })
+        });
+        if (!res.ok) return;
+        const cfg = await res.json();
+        currentClientConfig = cfg;
+        renderAddonStates(cfg);
+      } catch (err) {
+        console.warn('Could not load client config:', err);
+      }
+    }
+
+    function renderAddonStates(cfg) {
+      if (!cfg || !cfg.addons) return;
+      if (cfg.clinic_name) {
+        document.getElementById('waHeaderClinicName').textContent = cfg.clinic_name;
+      }
+
+      // 1. Google Calendar Add-on UI
+      const calEnabled = Boolean(cfg.addons.google_calendar && cfg.addons.google_calendar.enabled);
+      const calCard = document.getElementById('calendarAddonCard');
+      const calBadge = document.getElementById('calendarAddonBadge');
+      const calLockedView = document.getElementById('calendarLockedView');
+      const calActiveView = document.getElementById('calendarActiveView');
+      const calStatusField = document.getElementById('cardCalendarStatus');
+
+      if (calEnabled) {
+        calCard.className = 'addon-card unlocked';
+        calBadge.className = 'addon-badge active';
+        calBadge.textContent = '✅ Active Add-on';
+        calLockedView.style.display = 'none';
+        calActiveView.style.display = 'flex';
+        const modeLabel = cfg.addons.google_calendar.mode === 'live_apps_script'
+          ? 'Live Google CalendarApp Webhook'
+          : 'Built-in IST Calendar Engine (Mon–Sat 10am–9pm)';
+        document.getElementById('calendarProviderModeText').textContent = `Active • ${modeLabel} • Timezone: ${cfg.addons.google_calendar.timezone || 'Asia/Kolkata'}`;
+        if (calStatusField.textContent === 'Not Enabled (Locked)') {
+          calStatusField.textContent = 'Ready (2-Way IST Sync Active)';
+        }
+      } else {
+        calCard.className = 'addon-card locked';
+        calBadge.className = 'addon-badge locked';
+        calBadge.textContent = '🔒 Paid Add-on';
+        calLockedView.style.display = 'block';
+        calActiveView.style.display = 'none';
+        calStatusField.textContent = 'Not Enabled (Locked)';
+      }
+
+      // 2. Voice Calling Add-on UI
+      const voiceEnabled = Boolean(cfg.addons.voice_call && cfg.addons.voice_call.enabled);
+      const voiceCard = document.getElementById('voiceAddonCard');
+      const voiceBadge = document.getElementById('voiceAddonBadge');
+      const voiceLockedView = document.getElementById('voiceLockedView');
+      const voiceActiveView = document.getElementById('voiceActiveView');
+      const voiceModeBadge = document.getElementById('voiceModeBadge');
+
+      if (voiceEnabled) {
+        voiceCard.className = 'addon-card unlocked';
+        voiceBadge.className = 'addon-badge active';
+        voiceBadge.textContent = '✅ Active Add-on';
+        voiceLockedView.style.display = 'none';
+        voiceActiveView.style.display = 'flex';
+        const isLiveCarrier = cfg.addons.voice_call.mode === 'live_carrier';
+        const providerName = (cfg.addons.voice_call.provider || 'simulator').toUpperCase();
+        voiceModeBadge.textContent = isLiveCarrier ? `LIVE CARRIER (${providerName})` : 'LOCAL CALL SIMULATOR';
+        voiceModeBadge.className = isLiveCarrier ? 'tag-pill status-new' : 'tag-pill status-rescheduled';
+      } else {
+        voiceCard.className = 'addon-card locked';
+        voiceBadge.className = 'addon-badge locked';
+        voiceBadge.textContent = '🔒 Paid Add-on';
+        voiceLockedView.style.display = 'block';
+        voiceActiveView.style.display = 'none';
+      }
+    }
+
+    function showAddonResult(boxId, htmlContent, isError) {
+      const box = document.getElementById(boxId);
+      if (!box) return;
+      box.className = `addon-result-box visible ${isError ? 'error' : 'success'}`;
+      box.innerHTML = htmlContent;
+    }
+
+    async function testCalendarLockedGate() {
+      const webhookUrl = getWebhookUrl();
+      const clientId = getActiveClientId();
+      try {
+        const res = await fetch(webhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'calendar_check',
+            client_id: clientId,
+            preferred_slot: 'Monday 11:00 AM'
+          })
+        });
+        const data = await res.json();
+        showAddonResult(
+          'calendarAddonResult',
+          `<strong>HTTP ${res.status} (${escapeHtml(data.code || 'GATE')}):</strong> ${escapeHtml(data.message || JSON.stringify(data))}`,
+          !res.ok
+        );
+      } catch (err) {
+        showAddonResult('calendarAddonResult', `Error: ${escapeHtml(err.message)}`, true);
+      }
+    }
+
+    async function checkCalendarAvailability() {
+      const webhookUrl = getWebhookUrl();
+      const clientId = getActiveClientId();
+      const slot = document.getElementById('calSlotInput').value.trim();
+      if (!slot) return;
+
+      try {
+        const res = await fetch(webhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'calendar_check',
+            client_id: clientId,
+            preferred_slot: slot
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showAddonResult('calendarAddonResult', `<strong>HTTP ${res.status}:</strong> ${escapeHtml(data.message || 'Failed')}`, true);
+          return;
+        }
+        const isAvailable = data.available === true;
+        const suggestions = (data.suggested_slots && data.suggested_slots.length)
+          ? `<br><strong>Suggested IST Slots:</strong> ${escapeHtml(data.suggested_slots.join(' • '))}`
+          : '';
+        showAddonResult(
+          'calendarAddonResult',
+          `<strong>${isAvailable ? '✅ AVAILABLE' : '⚠️ UNAVAILABLE (' + escapeHtml(data.status) + ')'}:</strong> ${escapeHtml(data.message || '')}${suggestions}`,
+          !isAvailable
+        );
+      } catch (err) {
+        showAddonResult('calendarAddonResult', `Error: ${escapeHtml(err.message)}`, true);
+      }
+    }
+
+    async function bookCalendarSlotDirect() {
+      const webhookUrl = getWebhookUrl();
+      const clientId = getActiveClientId();
+      const slot = document.getElementById('calSlotInput').value.trim();
+      const treatment = document.getElementById('calTreatmentInput').value.trim();
+      const patientName = document.getElementById('calPatientNameInput').value.trim();
+      const patientPhone = document.getElementById('calPatientPhoneInput').value.trim();
+
+      try {
+        const res = await fetch(webhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'calendar_book',
+            client_id: clientId,
+            preferred_slot: slot,
+            treatment_needed: treatment,
+            patient_name: patientName,
+            patient_phone: patientPhone
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showAddonResult('calendarAddonResult', `<strong>HTTP ${res.status}:</strong> ${escapeHtml(data.message || 'Failed')}`, true);
+          return;
+        }
+        const booked = data.status === 'booked';
+        const suggestions = (data.suggested_slots && data.suggested_slots.length)
+          ? `<br><strong>Alternative Slots:</strong> ${escapeHtml(data.suggested_slots.join(' • '))}`
+          : '';
+        const eventBadge = data.event_id ? ` • <strong>Event ID:</strong> <code>${escapeHtml(data.event_id)}</code>` : '';
+        document.getElementById('cardCalendarStatus').textContent = booked
+          ? `Confirmed (${data.event_id})`
+          : `Conflict / Closed (${data.status})`;
+        showAddonResult(
+          'calendarAddonResult',
+          `<strong>${booked ? '📅 CALENDAR EVENT CONFIRMED' : '⚠️ SLOT ' + escapeHtml((data.status || '').toUpperCase())}:</strong> ${escapeHtml(data.message || '')}${eventBadge}${suggestions}`,
+          !booked
+        );
+      } catch (err) {
+        showAddonResult('calendarAddonResult', `Error: ${escapeHtml(err.message)}`, true);
+      }
+    }
+
+    async function testVoiceLockedGate() {
+      const webhookUrl = getWebhookUrl();
+      const clientId = getActiveClientId();
+      try {
+        const res = await fetch(webhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'initiate_call',
+            client_id: clientId,
+            patient_phone: '9822012345',
+            patient_name: 'Priya Sharma'
+          })
+        });
+        const data = await res.json();
+        showAddonResult(
+          'voiceAddonResult',
+          `<strong>HTTP ${res.status} (${escapeHtml(data.code || 'GATE')}):</strong> ${escapeHtml(data.message || JSON.stringify(data))}`,
+          !res.ok
+        );
+      } catch (err) {
+        showAddonResult('voiceAddonResult', `Error: ${escapeHtml(err.message)}`, true);
+      }
+    }
+
+    async function startBrowserCall() {
+      const webhookUrl = getWebhookUrl();
+      const clientId = getActiveClientId();
+      const phone = document.getElementById('dialerPhoneInput').value.trim();
+      const name = document.getElementById('dialerNameInput').value.trim();
+      const callType = document.getElementById('dialerCallType').value;
+
+      document.getElementById('dialerDot').className = 'dialer-dot live';
+      document.getElementById('dialerStateText').textContent = 'Dialing...';
+      document.getElementById('btnStartCall').style.display = 'none';
+      document.getElementById('btnEndCall').style.display = 'flex';
+
+      try {
+        const res = await fetch(webhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'initiate_call',
+            client_id: clientId,
+            patient_phone: phone,
+            patient_name: name,
+            call_type: callType,
+            notes: `Initiated from Reception Browser Click-to-Call (${callType})`
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          endBrowserCall(true);
+          showAddonResult('voiceAddonResult', `<strong>HTTP ${res.status}:</strong> ${escapeHtml(data.message || 'Call blocked')}`, true);
+          return;
+        }
+
+        document.getElementById('dialerStateText').textContent = data.mode === 'live_carrier'
+          ? 'Connected (Live Carrier)'
+          : 'Connected (Local Call Simulator)';
+        activeCallSeconds = 0;
+        if (activeCallTimer) clearInterval(activeCallTimer);
+        activeCallTimer = setInterval(() => {
+          activeCallSeconds++;
+          const mins = String(Math.floor(activeCallSeconds / 60)).padStart(2, '0');
+          const secs = String(activeCallSeconds % 60).padStart(2, '0');
+          document.getElementById('dialerTimerText').textContent = `${mins}:${secs}`;
+        }, 1000);
+
+        showAddonResult(
+          'voiceAddonResult',
+          `<strong>📞 ${data.mode === 'live_carrier' ? 'LIVE CARRIER CALL DISPATCHED' : 'LOCAL SIMULATOR CALL ACTIVE'}:</strong><br>` +
+          `<strong>Call ID:</strong> <code>${escapeHtml(data.call_id)}</code> • <strong>Status:</strong> ${escapeHtml(data.call_status)}<br>` +
+          `<strong>Summary:</strong> ${escapeHtml(data.notes || '')}`,
+          data.status !== 'success'
+        );
+      } catch (err) {
+        endBrowserCall(true);
+        showAddonResult('voiceAddonResult', `Error: ${escapeHtml(err.message)}`, true);
+      }
+    }
+
+    function endBrowserCall(silent) {
+      if (activeCallTimer) {
+        clearInterval(activeCallTimer);
+        activeCallTimer = null;
+      }
+      document.getElementById('dialerDot').className = 'dialer-dot';
+      document.getElementById('dialerStateText').textContent = silent ? 'Ready to Dial' : 'Call Completed';
+      document.getElementById('btnStartCall').style.display = 'flex';
+      document.getElementById('btnEndCall').style.display = 'none';
     }
 
     function sendTestChip(chipKey) {
@@ -1322,12 +2021,14 @@
       isWaitingForAi = true;
       showTypingIndicator();
 
-      const webhookUrl = document.getElementById('webhookUrlInput').value.trim();
+      const webhookUrl = getWebhookUrl();
+      const clientId = getActiveClientId();
 
       try {
         const payload = {
           message: messageText,
-          sessionId: currentSessionId
+          sessionId: currentSessionId,
+          client_id: clientId
         };
 
         const response = await fetch(webhookUrl, {
@@ -1357,7 +2058,7 @@
         removeTypingIndicator();
         isWaitingForAi = false;
         console.error('Webhook error:', err);
-        appendMessage("⚠️ Connection error to local n8n instance at " + webhookUrl + ". Please ensure workflow is active in n8n.", false);
+        appendMessage("⚠️ Connection error to webhook endpoint at " + webhookUrl + ". Please check server status.", false);
       }
     }
 
@@ -1367,15 +2068,56 @@
       // Update fields
       if (data.patient_name) {
         document.getElementById('cardPatientName').textContent = data.patient_name;
+        document.getElementById('calPatientNameInput').value = data.patient_name;
+        document.getElementById('dialerNameInput').value = data.patient_name;
       }
       if (data.patient_phone) {
         document.getElementById('cardPatientPhone').textContent = data.patient_phone;
+        document.getElementById('calPatientPhoneInput').value = data.patient_phone;
+        document.getElementById('dialerPhoneInput').value = data.patient_phone;
       }
       if (data.preferred_slot) {
         document.getElementById('cardPreferredSlot').textContent = data.preferred_slot;
+        document.getElementById('calSlotInput').value = data.preferred_slot;
       }
       if (data.treatment_needed) {
         document.getElementById('cardTreatment').textContent = data.treatment_needed;
+        document.getElementById('calTreatmentInput').value = data.treatment_needed;
+      }
+      if (data.specialist_assigned) {
+        document.getElementById('cardSpecialist').textContent = data.specialist_assigned;
+      }
+
+      // Human Handoff badge
+      const handoffBadge = document.getElementById('cardHandoffBadge');
+      if (data.human_handoff || data.intent === 'human_handoff') {
+        handoffBadge.style.display = 'inline-block';
+        handoffBadge.className = 'urgency-badge urgent';
+        handoffBadge.textContent = '🧑‍⚕️ HUMAN HANDOFF ACTIVE';
+      } else {
+        handoffBadge.style.display = 'none';
+      }
+
+      // Calendar status from chat flow
+      if (data.calendar_status) {
+        const calField = document.getElementById('cardCalendarStatus');
+        if (data.calendar_status === 'booked') {
+          calField.textContent = `Confirmed (${data.calendar_event_id || 'Booked'})`;
+        } else if (data.calendar_status === 'conflict') {
+          calField.textContent = 'Slot Conflict (Alternatives Offered)';
+        } else if (data.calendar_status === 'calendar_sync_failed') {
+          calField.textContent = 'Calendar Sync Failed (Lead Saved)';
+        }
+      }
+
+      // Voice auto-callback indicator from urgent chat flow
+      if (data.voice_call_triggered) {
+        showAddonResult(
+          'voiceAddonResult',
+          `<strong>🚨 AUTO-CALLBACK TRIGGERED FOR URGENT PAIN LEAD:</strong><br>` +
+          `<strong>Call ID:</strong> <code>${escapeHtml(data.voice_call_id || 'SIM')}</code> • <strong>Status:</strong> ${escapeHtml(data.voice_call_status || 'completed')}`,
+          false
+        );
       }
 
       // Update Urgency Badge
@@ -1430,7 +2172,7 @@
       } else {
         bookingStatusText.textContent = data.intent === 'status_check'
           ? `Checked status (${leadStatus})`
-          : 'In conversation / collecting details';
+          : (data.human_handoff ? 'Escalated to Clinic Receptionist' : 'In conversation / collecting details');
         bookingStatusText.style.color = '#8696a0';
         rowStatusPill.style.display = 'none';
       }
@@ -1500,7 +2242,8 @@
     }
 
     async function refreshDailySummary() {
-      const webhookUrl = document.getElementById('webhookUrlInput').value.trim();
+      const webhookUrl = getWebhookUrl();
+      const clientId = getActiveClientId();
       const listEl = document.getElementById('summaryLeadsList');
       let summary = null;
 
@@ -1508,7 +2251,7 @@
         const res = await fetch(webhookUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'clinic_summary' })
+          body: JSON.stringify({ action: 'clinic_summary', client_id: clientId })
         });
         if (res.ok) {
           summary = await res.json();
@@ -1533,7 +2276,7 @@
         };
       }
 
-      document.getElementById('summaryDateLabel').textContent = `IST Date: ${summary.date_ist}`;
+      document.getElementById('summaryDateLabel').textContent = `IST Date: ${summary.date_ist} • Tenant: ${clientId}`;
       document.getElementById('kpiTotalToday').textContent = summary.total_today || 0;
       document.getElementById('kpiNewLeads').textContent = summary.new_leads || 0;
       document.getElementById('kpiRescheduled').textContent = summary.rescheduled || 0;
@@ -1541,7 +2284,7 @@
 
       const leads = summary.recent_leads || [];
       if (leads.length === 0) {
-        listEl.innerHTML = '<div style="color:#8696a0;padding:12px;background:#182229;border-radius:8px;">No bookings logged yet today. Click a test chip to create or update a lead!</div>';
+        listEl.innerHTML = '<div style="color:#8696a0;padding:12px;background:#182229;border-radius:8px;">No bookings logged yet today for this tenant. Click a test chip to create or update a lead!</div>';
         return;
       }
 
@@ -1580,6 +2323,8 @@
       document.getElementById('cardPatientPhone').textContent = '—';
       document.getElementById('cardPreferredSlot').textContent = '—';
       document.getElementById('cardTreatment').textContent = '—';
+      document.getElementById('cardSpecialist').textContent = 'General Dentist (Dr. Ganesh C. Kulkarni)';
+      document.getElementById('cardHandoffBadge').style.display = 'none';
       const statusTextEl = document.getElementById('cardBookingStatusText');
       statusTextEl.textContent = 'Awaiting booking details';
       statusTextEl.style.color = '#8696a0';
@@ -1597,7 +2342,15 @@
       const urgencyBadge = document.getElementById('leadUrgencyBadge');
       urgencyBadge.textContent = 'NORMAL';
       urgencyBadge.className = 'urgency-badge normal';
+      loadClientConfig();
     }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadClientConfig();
+    });
+    window.addEventListener('focus', () => {
+      loadClientConfig();
+    });
   </script>
 </body>
 </html>

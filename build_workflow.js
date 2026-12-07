@@ -46,7 +46,14 @@ Return ONLY a valid JSON object matching this schema:
 
 // Shared Tenant Registry & Public Config Helper (Stage 2 Multi-Client Admin Gating)
 const tenantRegistryHelper = `
-const ADMIN_SECRET_KEY = 'smylexl_admin_secret_2026';
+const ADMIN_SECRET_KEY = (typeof process !== 'undefined' && process.env && process.env.ADMIN_SECRET_KEY)
+  ? String(process.env.ADMIN_SECRET_KEY).trim()
+  : 'smylexl_admin_secret_2026';
+
+function sanitizeClientId(rawId) {
+  const cleaned = String(rawId || 'smylexl_sinhagad').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+  return cleaned || 'smylexl_sinhagad';
+}
 
 function ensureTenantRegistry(staticData, requestedClientId) {
   if (!staticData.tenants) staticData.tenants = {};
@@ -57,6 +64,9 @@ function ensureTenantRegistry(staticData, requestedClientId) {
     staticData.tenants.smylexl_sinhagad = {
       client_id: 'smylexl_sinhagad',
       clinic_name: 'SmyleXL Dental Clinic – Sinhagad Road, Pune',
+      lead_doctor: 'Dr. Ganesh C. Kulkarni & Multi-Speciality Team',
+      phone: '+91 89564 05830',
+      address: 'Shop No. 207, 2nd Floor, Mango Nest Commercial Complex, Sinhagad Road, Pune 411068',
       plan: 'Base (₹0 Core)',
       billing_status: 'active',
       addons: {
@@ -89,7 +99,7 @@ function ensureTenantRegistry(staticData, requestedClientId) {
     };
   }
 
-  const cid = String(requestedClientId || 'smylexl_sinhagad').trim() || 'smylexl_sinhagad';
+  const cid = sanitizeClientId(requestedClientId);
   return {
     clientId: cid,
     tenant: staticData.tenants[cid] || staticData.tenants.smylexl_sinhagad,
@@ -98,20 +108,25 @@ function ensureTenantRegistry(staticData, requestedClientId) {
 }
 
 function getPublicClientConfig(tenant) {
+  const isActive = (tenant.billing_status || 'active') === 'active';
   return {
     status: 'success',
     client_id: tenant.client_id,
     clinic_name: tenant.clinic_name,
+    lead_doctor: tenant.lead_doctor || 'Dr. Ganesh C. Kulkarni & Multi-Speciality Team',
+    phone: tenant.phone || '+91 89564 05830',
     plan: tenant.plan,
     billing_status: tenant.billing_status || 'active',
+    google_calendar: Boolean(tenant.addons?.google_calendar?.enabled && isActive),
+    voice_call: Boolean(tenant.addons?.voice_call?.enabled && isActive),
     addons: {
       google_calendar: {
-        enabled: Boolean(tenant.addons?.google_calendar?.enabled && tenant.billing_status !== 'suspended'),
+        enabled: Boolean(tenant.addons?.google_calendar?.enabled && isActive),
         billing_status: tenant.addons?.google_calendar?.billing_status || 'locked',
         price_label: tenant.addons?.google_calendar?.price_label || '₹1,499/mo'
       },
       voice_call: {
-        enabled: Boolean(tenant.addons?.voice_call?.enabled && tenant.billing_status !== 'suspended'),
+        enabled: Boolean(tenant.addons?.voice_call?.enabled && isActive),
         billing_status: tenant.addons?.voice_call?.billing_status || 'locked',
         price_label: tenant.addons?.voice_call?.price_label || '₹2,499/mo + carrier mins',
         provider: tenant.secrets?.voice_provider || tenant.addons?.voice_call?.provider || 'simulator'
@@ -208,26 +223,35 @@ function buildVoiceDispatch(tenant, patientPhone, patientName, callType, treatme
   };
 }
 
-function runSimulatedCalendar(action, slotText, patientName, treatment, staticData) {
+function runSimulatedCalendar(action, slotText, patientName, treatment, staticData, clientId) {
+  const cid = sanitizeClientId(clientId);
   const lower = String(slotText || '').toLowerCase();
   if (/\\b(sunday|ravivar)\\b|रविवार/i.test(lower)) {
     return {
-      status: 'conflict',
+      status: 'closed_sunday',
       calendar_status: 'closed_sunday',
       available: false,
-      reason: 'SmyleXL Dental Clinic is strictly closed on Sundays.',
+      reason: 'SmyleXL Dental Clinic is strictly closed on Sundays (Mon–Sat 10:00 AM – 9:00 PM IST).',
+      message: 'SmyleXL Dental Clinic is strictly closed on Sundays (Mon–Sat 10:00 AM – 9:00 PM IST).',
       suggested_slots: ['Monday 10:30 AM IST', 'Monday 4:00 PM IST', 'Tuesday 11:00 AM IST']
     };
   }
   const slotNorm = lower.trim();
   if (action === 'calendar_check' || action === 'calendar_book') {
-    const conflict = (staticData.calendarEvents || []).find(ev => ev.status !== 'cancelled' && ev.slot_norm === slotNorm && slotNorm.length > 2);
+    const conflict = (staticData.calendarEvents || []).find(ev =>
+      (ev.client_id || 'smylexl_sinhagad') === cid &&
+      ev.status !== 'cancelled' &&
+      ev.slot_norm === slotNorm &&
+      slotNorm.length > 2
+    );
     if (conflict) {
+      const msg = 'Slot "' + slotText + '" is already booked for ' + conflict.patient_name;
       return {
         status: 'conflict',
         calendar_status: 'conflict',
         available: false,
-        reason: 'Slot "' + slotText + '" is already booked for ' + conflict.patient_name,
+        reason: msg,
+        message: msg,
         conflicts: [conflict],
         suggested_slots: ['Next available +30 min', '5:30 PM IST', 'Tomorrow 11:00 AM IST']
       };
@@ -235,35 +259,49 @@ function runSimulatedCalendar(action, slotText, patientName, treatment, staticDa
   }
   if (action === 'calendar_check') {
     return {
-      status: 'success',
+      status: 'available',
       calendar_status: 'available',
       available: true,
+      message: 'Slot "' + (slotText || 'Requested slot') + '" is available in Asia/Kolkata (IST).',
       slot_ist: slotText || 'Mon-Sat 10 AM - 9 PM IST',
       conflicts: []
     };
   }
   if (action === 'calendar_cancel') {
     for (const ev of (staticData.calendarEvents || [])) {
-      if (ev.patient_name === patientName) ev.status = 'cancelled';
+      if ((ev.client_id || 'smylexl_sinhagad') === cid && ev.patient_name === patientName) {
+        ev.status = 'cancelled';
+      }
     }
-    return { status: 'success', calendar_status: 'cancelled', available: true, calendar_event_id: 'sim_cal_cancelled' };
+    return {
+      status: 'cancelled',
+      calendar_status: 'cancelled',
+      available: true,
+      event_id: 'sim_cal_cancelled',
+      calendar_event_id: 'sim_cal_cancelled',
+      message: 'Calendar event cancelled.'
+    };
   }
   const eventId = 'sim_cal_' + Date.now();
+  const bookedStatus = action === 'calendar_reschedule' ? 'rescheduled' : 'booked';
   staticData.calendarEvents.push({
     id: eventId,
+    client_id: cid,
     patient_name: patientName || 'Patient',
     treatment: treatment || 'Dental Consultation',
     slot_norm: slotNorm,
     slot_text: slotText,
-    status: action === 'calendar_reschedule' ? 'rescheduled' : 'booked'
+    status: bookedStatus
   });
   return {
-    status: 'success',
-    calendar_status: action === 'calendar_reschedule' ? 'rescheduled' : 'booked',
+    status: bookedStatus,
+    calendar_status: bookedStatus,
     available: true,
+    event_id: eventId,
     calendar_event_id: eventId,
     calendar_link: 'https://calendar.google.com/calendar/u/0/r',
-    slot_ist: slotText || 'Next Available Working Slot'
+    slot_ist: slotText || 'Next Available Working Slot',
+    message: 'Confirmed in Google Calendar (' + (slotText || 'IST') + ')'
   };
 }
 `;
@@ -276,8 +314,10 @@ function computeIstDateStr(isoStr) {
   return new Date(istMs).toISOString().slice(0, 10);
 }
 
-function getClinicSummaryData(staticData) {
-  const leads = Array.isArray(staticData.leads) ? staticData.leads : [];
+function getClinicSummaryData(staticData, requestedClientId) {
+  const cid = String(requestedClientId || 'smylexl_sinhagad').trim() || 'smylexl_sinhagad';
+  const allLeads = Array.isArray(staticData.leads) ? staticData.leads : [];
+  const leads = allLeads.filter(l => (l.client_id || 'smylexl_sinhagad') === cid);
   const todayIst = computeIstDateStr();
   const todayLeads = leads.filter(l => computeIstDateStr(l.timestamp) === todayIst);
   let newLeads = 0, rescheduled = 0, cancelled = 0, urgentCount = 0;
@@ -287,9 +327,11 @@ function getClinicSummaryData(staticData) {
     else newLeads++;
     if ((l.urgency || '').toLowerCase() === 'urgent') urgentCount++;
   }
+  const tenantObj = staticData.tenants && staticData.tenants[cid];
   return {
     status: 'success',
-    clinic: 'SmyleXL Dental Clinic – Sinhagad Road, Pune',
+    client_id: cid,
+    clinic: (tenantObj && tenantObj.clinic_name) || 'SmyleXL Dental Clinic – Sinhagad Road, Pune',
     date_ist: todayIst,
     total_today: todayLeads.length,
     total_all_time: leads.length,
@@ -329,12 +371,12 @@ function cleanExtractedName(rawName) {
 
 function getSpecialistForTreatment(treatment) {
   const t = (treatment || '').toLowerCase();
-  if (t.includes('root canal') || t.includes('rct')) return 'our Endodontist & Dr. Ganesh Kulkarni';
-  if (t.includes('implant')) return 'our Implantologist & Dr. Ganesh Kulkarni';
-  if (t.includes('braces') || t.includes('aligner')) return 'our Orthodontist & Dr. Ganesh Kulkarni';
-  if (t.includes('gum') || t.includes('ulcer') || t.includes('periodont')) return 'our Periodontist & Dr. Ganesh Kulkarni';
-  if (t.includes('veneer') || t.includes('cosmetic') || t.includes('smile') || t.includes('whitening')) return 'our Cosmetic Dentist & Dr. Ganesh Kulkarni';
-  if (t.includes('kids') || t.includes('pediatric') || t.includes('child')) return 'our Pediatric Dentist & Dr. Ganesh Kulkarni';
+  if (t.includes('root canal') || t.includes('rct')) return 'Endodontist & Dr. Ganesh Kulkarni';
+  if (t.includes('implant')) return 'Implantologist & Dr. Ganesh Kulkarni';
+  if (t.includes('braces') || t.includes('aligner')) return 'Orthodontist & Dr. Ganesh Kulkarni';
+  if (t.includes('gum') || t.includes('ulcer') || t.includes('periodont')) return 'Periodontist & Dr. Ganesh Kulkarni';
+  if (t.includes('veneer') || t.includes('cosmetic') || t.includes('smile') || t.includes('whitening')) return 'Cosmetic Dentist & Dr. Ganesh Kulkarni';
+  if (t.includes('kids') || t.includes('pediatric') || t.includes('child')) return 'Pediatric Dentist & Dr. Ganesh Kulkarni';
   return 'Dr. Ganesh C. Kulkarni & Multi-Speciality Team';
 }
 
@@ -343,10 +385,14 @@ function runFallbackClinicEngine(input, staticData) {
   const lower = userMsg.toLowerCase();
   const sessionState = input.session_state || {};
 
-  const isMarathi = /[\\u0900-\\u097F]/.test(userMsg);
-  const isHinglish = /\\b(mera|meri|mujhe|karna|karni|chahiye|hai|aur|dikhana|aana|hoga|kripya|namaskar|batao|baje|kal|subah|shaam|badalna|karo|bhai|ji|nahi)\\b/i.test(lower);
+  const isMarathi = /[\\u0900-\\u097F]/.test(userMsg) && (
+    /(माझं|मला|उद्या|आहे|दाढेत|दुखत|करायचं|चालेल|रूट|कॅनल|अपॉइंटमेंट|रविवार|सोमवार|संध्याकाळी|सकाळी|डॉक्टर)/.test(userMsg) ||
+    !/\\b(mera|mujhe|karna|chahiye|hai)\\b/i.test(lower)
+  );
+  const isHindiDevanagari = /[\\u0900-\\u097F]/.test(userMsg) && !isMarathi;
+  const isHinglish = isHindiDevanagari || /\\b(mera|meri|mujhe|karna|karni|karwana|chahiye|hai|aur|dikhana|aana|hoga|kripya|namaskar|batao|baje|kal|subah|shaam|badalna|karo|bhai|ji|nahi|milel|udya|karaycha)\\b/i.test(lower);
 
-  const isMedicalMedication = /\\b(painkiller|antibiotic|tablet|medicine|combiflam|paracetamol|amoxicillin|brufen|meftal|crocin|dolo|pain\\s*killer)\\b/i.test(lower) ||
+  const isMedicalMedication = /\\b(painkiller|antibiotic|tablet|medicine|combiflam|paracetamol|amoxicillin|brufen|meftal|crocin|dolo|pain\\s*killer|prescription|dosage)\\b/i.test(lower) ||
     /(औषध|गोळी|पेनकिलर|अँटीबायोटिक|दवा|गोळ्या)/.test(userMsg);
 
   const isPricingInquiry = /\\b(cost|fee|fees|price|pricing|charges|rate|how much|discount|kharcha|paisa|kitna)\\b/i.test(lower) ||
@@ -358,7 +404,7 @@ function runFallbackClinicEngine(input, staticData) {
     /(रद्द|कॅन्सल)/i.test(userMsg);
 
   const isReschedule = !isCancel && (
-    /\\b(reschedule|re-schedule|change slot|change time|change date|change appointment|postpone|prepone|shift|move appointment|badalna|badal|change karna|slot change)\\b/i.test(lower) ||
+    /\\b(reschedule|re-schedule|change slot|change time|change date|change appointment|booking change|change karni|postpone|prepone|shift|move appointment|badalna|badal|change karna|slot change)\\b/i.test(lower) ||
     /(वेळ बदल|तारीख बदल|पुढे ढकल|बदलायच|बदलायची|रिस्केड्युल)/i.test(userMsg)
   );
 
@@ -368,6 +414,9 @@ function runFallbackClinicEngine(input, staticData) {
   );
 
   const isClinicSummaryIntent = /\\b(clinic summary|daily summary|today summary|reception stats)\\b/i.test(lower);
+
+  const isHumanHandoffRequest = /\\b(human|receptionist|talk to doctor|speak to someone|agent|staff|call me|call back|callback|call karo|phone karo|ring me)\\b/i.test(lower) ||
+    /(कॉल करा|फोन करा|डॉक्टरांशी बोलायचे)/i.test(userMsg);
 
   let treatment = sessionState.treatment_needed || '';
   if (/rct|root canal|रूट कॅनल|रूट केनाल/i.test(userMsg)) treatment = 'Root Canal (RCT)';
@@ -387,8 +436,8 @@ function runFallbackClinicEngine(input, staticData) {
   if (/severe|emergency|unbearable|bleeding|swelling|throbbing|accident|khup dukh|खूप दुखत|तीव्र|असह्य|सूज|रक्त|तातडी/i.test(userMsg)) {
     urgency = 'urgent';
   }
-  const callbackRequested = /\\b(call me|call back|callback|call karo|phone karo|ring me)\\b/i.test(lower) ||
-    /(कॉल करा|फोन करा)/i.test(userMsg) || urgency === 'urgent';
+  const callbackRequested = isHumanHandoffRequest || urgency === 'urgent';
+  const humanHandoff = Boolean(callbackRequested || isMedicalMedication);
 
   let patientName = sessionState.patient_name || input.sender_name || '';
   let patientPhone = sessionState.patient_phone || input.sender_phone || '';
@@ -399,12 +448,12 @@ function runFallbackClinicEngine(input, staticData) {
   if (phoneMatch) patientPhone = phoneMatch[0].trim();
 
   if (!isSunday) {
-    const slotMatch = userMsg.match(/((?:उद्या|परवा|आज|today|tomorrow|kal|aaj|parso|friday|monday|tuesday|wednesday|thursday|saturday|mon|tue|wed|thu|fri|sat)(?:\\s+(?:संध्याकाळी|सकाळी|दुपारी|morning|evening|afternoon|subah|shaam|dopahar))?(?:\\s*(?:at)?\\s*\\d{1,2}(?::\\d{2})?\\s*(?:am|pm|baje|वाजता)?)?)/i);
-    if (slotMatch) {
+    const slotMatch = userMsg.match(/((?:उद्या|परवा|आज|udya|parva|aaj|today|tomorrow|kal|parso|friday|monday|tuesday|wednesday|thursday|saturday|mon|tue|wed|thu|fri|sat)(?:\\s+(?:संध्याकाळी|सकाळी|दुपारी|morning|evening|afternoon|subah|shaam|dopahar))?(?:\\s*(?:at)?\\s*[\\d०-९]{1,2}(?::[\\d०-९]{2})?\\s*(?:am|pm|baje|वाजता)?)?)/i);
+    if (slotMatch && !(isReschedule && /^(kal|tomorrow|aaj|today)$/i.test(slotMatch[1].trim()) && /booking|appointment/i.test(lower))) {
       newSlotExtracted = slotMatch[1].trim();
       preferredSlot = newSlotExtracted;
     } else {
-      const timeOnlyMatch = userMsg.match(/(?:at\\s*)?(\\d{1,2}(?::\\d{2})?\\s*(?:am|pm|baje|वाजता))/i);
+      const timeOnlyMatch = userMsg.match(/(?:at\\s*)?([\\d०-९]{1,2}(?::[\\d०-९]{2})?\\s*(?:am|pm|baje|वाजता))/i);
       if (timeOnlyMatch && (isReschedule || /book|slot|appointment/i.test(lower))) {
         newSlotExtracted = timeOnlyMatch[1].trim();
         preferredSlot = newSlotExtracted;
@@ -412,7 +461,7 @@ function runFallbackClinicEngine(input, staticData) {
     }
   }
 
-  const marathiNameMatch = userMsg.match(/माझं\\s+नाव\\s+([\\u0900-\\u097F\\s]+?)(?:,|\\.|उद्या|आज|परवा|आहे|कृपया|फोन|नंबर|$)/);
+  const marathiNameMatch = userMsg.match(/(?:माझं\\s+नाव|माझे\\s+नाव|मेरा\\s+नाम)\\s+([\\u0900-\\u097F\\s]+?)(?:,|\\.|उद्या|आज|परवा|आहे|है|कृपया|फोन|नंबर|$)/);
   if (marathiNameMatch) {
     const cleaned = cleanExtractedName(marathiNameMatch[1]);
     if (cleaned) patientName = cleaned;
@@ -432,14 +481,22 @@ function runFallbackClinicEngine(input, staticData) {
 
   if (isClinicSummaryIntent && staticData) {
     intent = 'clinic_summary';
-    const summary = getClinicSummaryData(staticData);
+    const summary = getClinicSummaryData(staticData, input.client_id);
     reply = \`Today's SmyleXL Reception Summary (\${summary.date_ist}): \${summary.total_today} total patient logs (\${summary.new_leads} New Leads, \${summary.rescheduled} Rescheduled, \${summary.cancelled} Cancelled, \${summary.urgent_count} Urgent).\`;
   } else if (isCancel) {
     intent = 'cancel';
     bookingStatus = 'Cancelled';
     const hasIdentity = Boolean((patientName && patientName.trim().length > 1) || (patientPhone && patientPhone.replace(/\\D/g, '').length >= 10));
     bookingCaptured = hasIdentity;
-    if (isMarathi) {
+    if (!hasIdentity) {
+      if (isMarathi) {
+        reply = "तुमची अपॉइंटमेंट रद्द (Cancel) करण्यासाठी कृपया तुमचे नाव आणि नोंदणीकृत मोबाईल नंबर सांगा.";
+      } else if (isHinglish) {
+        reply = "Aapki appointment cancel karne ke liye kripya apna naam aur phone number share karein.";
+      } else {
+        reply = "To cancel your appointment, please share your full name and phone number so we can locate your booking.";
+      }
+    } else if (isMarathi) {
       reply = \`नमस्कार \${patientName || 'महोदय'}, तुमची\${preferredSlot ? ' ' + preferredSlot + ' ची' : ''} अपॉइंटमेंट रद्द (Cancel) करण्यात आली आहे. भविष्यात पुन्हा अपॉइंटमेंट बुक करायची असल्यास आम्हाला मेसेज करा किंवा +91 89564 05830 वर कॉल करा.\`;
     } else if (isHinglish) {
       reply = \`Ji \${patientName || ''}, aapki\${preferredSlot ? ' ' + preferredSlot + ' ki' : ''} appointment cancel kar di gayi hai. Jab bhi aapko dubara slot chahiye ho, humein yahan message karein ya +91 89564 05830 par call karein.\`;
@@ -458,11 +515,11 @@ function runFallbackClinicEngine(input, staticData) {
   } else if (isReschedule) {
     intent = 'reschedule';
     bookingStatus = 'Rescheduled';
-    const hasIdentity = Boolean(patientName && patientName.trim().length > 1);
-    const hasNewSlotOrPhone = Boolean(newSlotExtracted || (patientPhone && patientPhone.replace(/\\D/g, '').length >= 10) || (preferredSlot && preferredSlot.length > 2));
-    bookingCaptured = Boolean(hasIdentity && hasNewSlotOrPhone);
+    const hasIdentity = Boolean((patientName && patientName.trim().length > 1) || (patientPhone && patientPhone.replace(/\\D/g, '').length >= 10));
+    const hasNewSlot = Boolean(newSlotExtracted && newSlotExtracted.length > 2);
+    bookingCaptured = Boolean(hasIdentity && hasNewSlot);
 
-    if (newSlotExtracted) {
+    if (bookingCaptured) {
       if (isMarathi) {
         reply = \`धन्यवाद \${patientName || ''}! तुमची \${treatment || 'दंत तपासणी'} अपॉइंटमेंट नवीन वेळेनुसार (\${newSlotExtracted}) रिस्केड्युल केली आहे. डॉ. गणेश कुलकर्णी व टीम (मँगो नेस्ट कॉम्प्लेक्स, सिंहगड रोड) तुमची वाट पाहत असतील.\`;
       } else if (isHinglish) {
@@ -472,11 +529,11 @@ function runFallbackClinicEngine(input, staticData) {
       }
     } else {
       if (isMarathi) {
-        reply = \`नक्कीच\${patientName ? ' ' + patientName : ''}! आम्ही तुमची अपॉइंटमेंट बदलू शकतो. कृपया सोमवार ते शनिवार (सकाळी १० ते रात्री ९) मधील तुमची नवीन सोयीची तारीख आणि वेळ सांगा.\`;
+        reply = \`नक्कीच\${patientName ? ' ' + patientName : ''}! आम्ही तुमची अपॉइंटमेंट बदलू शकतो. कृपया तुमचे नाव आणि सोमवार ते शनिवार (सकाळी १० ते रात्री ९) मधील नवीन सोयीची तारीख व वेळ सांगा.\`;
       } else if (isHinglish) {
-        reply = \`Bilkul\${patientName ? ' ' + patientName : ''}! Hum aapka slot reschedule kar denge. Please Mon–Sat (10 AM – 9 PM) ke beech apna naya preferred day aur time batayein.\`;
+        reply = \`Bilkul\${patientName ? ' ' + patientName : ''}! Hum aapka slot reschedule kar denge. Please apna naam/phone aur Mon–Sat (10 AM – 9 PM) ke beech naya preferred day aur time batayein.\`;
       } else {
-        reply = \`Of course\${patientName ? ', ' + patientName : ''}! We would be happy to reschedule your appointment. Please share your preferred new day and time between Monday and Saturday (10:00 AM – 9:00 PM).\`;
+        reply = \`Of course\${patientName ? ', ' + patientName : ''}! We would be happy to reschedule your appointment. Please share your name and preferred new day and time between Monday and Saturday (10:00 AM – 9:00 PM).\`;
       }
     }
   } else if (isMedicalMedication) {
@@ -511,7 +568,9 @@ function runFallbackClinicEngine(input, staticData) {
       (preferredSlot && preferredSlot.trim().length > 2)
     );
     bookingCaptured = Boolean(hasName && hasPhoneOrSlot);
-    intent = (bookingCaptured || treatment || preferredSlot) ? 'book' : 'inquiry';
+    const wantsBooking = /\\b(book|appointment|slot|visit|schedule|milel|chahiye|karna|karwana|available)\\b/i.test(lower) ||
+      /(अपॉइंटमेंट|बुक|भेट|वेळ)/.test(userMsg);
+    intent = (bookingCaptured || treatment || preferredSlot || wantsBooking) ? 'book' : 'inquiry';
     bookingStatus = 'New Lead';
 
     if (bookingCaptured) {
@@ -520,17 +579,29 @@ function runFallbackClinicEngine(input, staticData) {
       } else if (isHinglish) {
         reply = \`Thank you \${patientName}! \${treatment || 'dental checkup'} ke liye \${specialistText} ke paas aapka slot (\${preferredSlot || 'upcoming working day'}) note kar liya gaya hai. SmyleXL Clinic: Mango Nest Complex, Sinhagad Road (near-zero waiting time). Urgent help ke liye +91 89564 05830 par call karein.\`;
       } else {
-        reply = \`Thank you \${patientName}! We have scheduled your consultation with \${specialistText} for \${treatment || 'Dental Checkup'} at \${preferredSlot || 'your requested slot'}. Visit us at Shop 207, Mango Nest Complex, Sinhagad Road, Pune (5-step sterilization, near-zero waiting time). Call +91 89564 05830 for assistance.\`;
+        reply = \`Thank you \${patientName}! We have recorded your appointment request with \${specialistText} for \${treatment || 'Dental Checkup'} at \${preferredSlot || 'your requested slot'}. Visit us at Shop 207, Mango Nest Complex, Sinhagad Road, Pune (5-step sterilization, near-zero waiting time). Call +91 89564 05830 for assistance.\`;
       }
     } else if (hasName && !hasPhoneOrSlot) {
       if (isMarathi) {
         reply = \`नमस्कार \${patientName}! स्माईलएक्सएल क्लिनिक, सिंहगड रोड येथे तुमची अपॉइंटमेंट निश्चित करण्यासाठी कृपया तुमचा फोन नंबर आणि सोयीची वेळ (सोम-शनि १० ते ९) सांगा.\`;
+      } else if (isHinglish) {
+        reply = \`Namaskar \${patientName}! SmyleXL Dental Clinic, Sinhagad Road par aapka slot book karne ke liye kripya apna phone number aur preferred time (Mon–Sat 10 AM – 9 PM) batayein.\`;
       } else {
-        reply = \`Hello \${patientName}! Welcome to SmyleXL Dental Clinic, Sinhagad Road. Please share your phone number and preferred Mon–Sat (10 AM – 9 PM) slot so we can confirm your consultation with \${specialistText}.\`;
+        reply = \`Hello \${patientName}! Welcome to SmyleXL Dental Clinic, Sinhagad Road. Please share your phone number and preferred Mon–Sat (10 AM – 9 PM) slot so we can schedule your consultation with \${specialistText}.\`;
+      }
+    } else if (intent === 'book') {
+      if (isMarathi) {
+        reply = \`नक्कीच! \${treatment ? treatment + ' साठी ' : ''}\${specialistText} यांच्याकडे अपॉइंटमेंट बुक करण्यासाठी कृपया तुमचे पूर्ण नाव, मोबाईल नंबर आणि सोमवार ते शनिवार (सकाळी १० ते रात्री ९) मधील सोयीची वेळ सांगा.\`;
+      } else if (isHinglish) {
+        reply = \`Bilkul! \${treatment ? treatment + ' ke liye ' : ''}\${specialistText} ke saath appointment book karne ke liye please apna Naam, Phone Number aur preferred slot (Mon–Sat 10 AM – 9 PM) share karein.\`;
+      } else {
+        reply = \`Certainly! To book your \${treatment || 'dental consultation'} with \${specialistText} (Mon–Sat 10:00 AM – 9:00 PM), please share your full name, phone number, and preferred date/time.\`;
       }
     } else {
       if (isMarathi) {
         reply = "नमस्कार! स्माईलएक्सएल डेंटल क्लिनिक, सिंहगड रोड (डॉ. गणेश कुलकर्णी व मल्टी-स्पेशालिटी टीम) येथे आपले स्वागत आहे. आम्ही शॉप २०७, मँगो नेस्ट कॉम्प्लेक्स, लोकमत ऑफिस जवळ, सिंहगड रोड येथे आहोत (सोम-शनि १० ते ९). आम्ही आपली काय मदत करू शकतो?";
+      } else if (isHinglish) {
+        reply = "Namaskar! SmyleXL Dental Clinic, Sinhagad Road, Pune (Dr. Ganesh C. Kulkarni & Multi-Speciality Team) mein aapka swagat hai. Hum Shop 207, Mango Nest Complex (Mon–Sat 10 AM – 9 PM, Sunday Closed) par sthit hain. Aaj hum aapki kya madad kar sakte hain?";
       } else {
         reply = "Hello! Welcome to SmyleXL Dental Clinic, Sinhagad Road, Pune (Dr. Ganesh C. Kulkarni & Multi-Speciality Team). We are at Shop 207, Mango Nest Commercial Complex, Near Lokmat Office (Mon–Sat 10 AM – 9 PM, Sunday Closed) with 5-step sterilization and near-zero waiting time. How can we help you today?";
       }
@@ -546,8 +617,10 @@ function runFallbackClinicEngine(input, staticData) {
     patient_phone: patientPhone,
     preferred_slot: preferredSlot,
     treatment_needed: treatment,
+    specialist_assigned: specialistText,
     urgency: urgency,
-    callback_requested: callbackRequested
+    callback_requested: callbackRequested,
+    human_handoff: humanHandoff
   };
 }
 `;
@@ -555,6 +628,7 @@ function runFallbackClinicEngine(input, staticData) {
 // 1. Admin Webhook Handler (/webhook/smylexl-admin)
 const handleAdminRequestCode = `
 ${tenantRegistryHelper}
+${clinicEngineHelper}
 const item = $input.first().json;
 const headers = item.headers || {};
 const query = item.query || {};
@@ -578,9 +652,11 @@ if (action === 'get_client_config') {
 }
 
 // Strict Admin Secret Key Verification
+const authHeader = String(headers['authorization'] || headers['Authorization'] || '').replace(/^Bearer\\s+/i, '').trim();
 const providedKey = String(
   headers['x-admin-key'] ||
   headers['X-Admin-Key'] ||
+  authHeader ||
   body.admin_key ||
   query.admin_key ||
   ''
@@ -599,36 +675,62 @@ if (!providedKey || providedKey !== ADMIN_SECRET_KEY) {
   }];
 }
 
-if (action === 'list_tenants' || action === 'usage_stats') {
-  const tenantsList = Object.values(staticData.tenants).map(t => ({
-    client_id: t.client_id,
-    clinic_name: t.clinic_name,
-    plan: t.plan,
-    billing_status: t.billing_status,
-    addons: t.addons,
-    usage: t.usage,
-    secrets_status: {
-      has_sheets_url: Boolean(t.secrets?.sheets_webhook_url),
-      calendar_id: t.secrets?.calendar_id || 'primary',
-      voice_provider: t.secrets?.voice_provider || 'simulator',
-      has_twilio: Boolean(t.secrets?.twilio_account_sid && t.secrets?.twilio_auth_token),
-      has_vapi: Boolean(t.secrets?.vapi_api_key && t.secrets?.vapi_assistant_id),
-      has_exotel: Boolean(t.secrets?.exotel_sid && t.secrets?.exotel_api_key)
-    }
-  }));
+if (action === 'list_tenants' || action === 'list_clients' || action === 'get_client_usage' || action === 'usage_stats' || action === 'system_status') {
+  const tenantsList = Object.values(staticData.tenants).map(t => {
+    const cid = t.client_id;
+    const tenantLeads = (staticData.leads || []).filter(l => (l.client_id || 'smylexl_sinhagad') === cid);
+    const tenantCalls = (staticData.callLogs || []).filter(c => (c.client_id || 'smylexl_sinhagad') === cid);
+    return {
+      client_id: t.client_id,
+      clinic_name: t.clinic_name,
+      lead_doctor: t.lead_doctor || 'Dr. Ganesh C. Kulkarni & Multi-Speciality Team',
+      phone: t.phone || '+91 89564 05830',
+      address: t.address || 'Shop No. 207, Mango Nest Complex, Sinhagad Road, Pune 411068',
+      plan: t.plan,
+      billing_status: t.billing_status,
+      google_calendar: Boolean(t.addons?.google_calendar?.enabled && t.billing_status !== 'suspended'),
+      voice_call: Boolean(t.addons?.voice_call?.enabled && t.billing_status !== 'suspended'),
+      addons: t.addons,
+      usage: {
+        ...(t.usage || {}),
+        total_leads: tenantLeads.length,
+        total_calls: tenantCalls.length
+      },
+      secrets_status: {
+        has_sheets_url: Boolean(t.secrets?.sheets_webhook_url && t.secrets.sheets_webhook_url.startsWith('http')),
+        calendar_id: t.secrets?.calendar_id || 'primary',
+        has_apps_script_secret: Boolean(t.secrets?.apps_script_secret),
+        voice_provider: t.secrets?.voice_provider || 'simulator',
+        has_twilio: Boolean(t.secrets?.twilio_account_sid && t.secrets?.twilio_auth_token),
+        has_vapi: Boolean(t.secrets?.vapi_api_key && t.secrets?.vapi_assistant_id),
+        has_exotel: Boolean(t.secrets?.exotel_sid && t.secrets?.exotel_api_key)
+      }
+    };
+  });
+  const filterCid = body.client_id || query.client_id;
+  const filteredCalls = filterCid
+    ? (staticData.callLogs || []).filter(c => (c.client_id || 'smylexl_sinhagad') === sanitizeClientId(filterCid))
+    : (staticData.callLogs || []);
+  const filteredLeads = filterCid
+    ? (staticData.leads || []).filter(l => (l.client_id || 'smylexl_sinhagad') === sanitizeClientId(filterCid))
+    : (staticData.leads || []);
   return [{
     json: {
       statusCode: 200,
       response: {
         status: 'success',
         tenants: tenantsList,
-        recent_calls: (staticData.callLogs || []).slice(-15).reverse()
+        clients: tenantsList,
+        total_calls: filteredCalls.length,
+        total_leads: filteredLeads.length,
+        recent_calls: filteredCalls.slice(-20).reverse(),
+        recent_leads: filteredLeads.slice(-20).reverse()
       }
     }
   }];
 }
 
-if (action === 'upsert_tenant') {
+if (action === 'upsert_tenant' || action === 'upsert_client') {
   const cid = String(body.client_id || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '_');
   if (!cid) {
     return [{ json: { statusCode: 400, response: { status: 'error', error: 'client_id is required' } } }];
@@ -638,6 +740,9 @@ if (action === 'upsert_tenant') {
     staticData.tenants[cid] = {
       client_id: cid,
       clinic_name: body.clinic_name || cid,
+      lead_doctor: body.lead_doctor || 'Dr. Ganesh C. Kulkarni & Multi-Speciality Team',
+      phone: body.phone || '+91 89564 05830',
+      address: body.address || 'Shop No. 207, Mango Nest Complex, Sinhagad Road, Pune 411068',
       plan: body.plan || 'Base (₹0 Core)',
       billing_status: body.billing_status || 'active',
       addons: {
@@ -665,6 +770,9 @@ if (action === 'upsert_tenant') {
     };
   } else {
     if (body.clinic_name) existing.clinic_name = body.clinic_name;
+    if (body.lead_doctor) existing.lead_doctor = body.lead_doctor;
+    if (body.phone) existing.phone = body.phone;
+    if (body.address) existing.address = body.address;
     if (body.plan) existing.plan = body.plan;
     if (body.billing_status) existing.billing_status = body.billing_status;
   }
@@ -780,7 +888,7 @@ if (query.action === 'clinic_summary') {
   return [{
     json: {
       route_get: 'clinic_summary',
-      summary: getClinicSummaryData(staticData)
+      summary: getClinicSummaryData(staticData, reg.tenant.client_id)
     }
   }];
 }
@@ -834,12 +942,12 @@ if (action === 'get_client_config') {
   }];
 }
 
-// 0b. Daily Clinic Summary Action
+// 0b. Daily Clinic Summary Action (strictly scoped to tenant.client_id)
 if (action === 'clinic_summary') {
   return [{
     json: {
       route: 'clinic_summary',
-      summary: getClinicSummaryData(staticData)
+      summary: getClinicSummaryData(staticData, tenant.client_id)
     }
   }];
 }
@@ -936,14 +1044,15 @@ if (body.entry && Array.isArray(body.entry) && body.entry[0]?.changes?.[0]?.valu
   phoneNumberId = val.metadata?.phone_number_id || '';
   senderPhone = msg.from || '';
   senderName = contact?.profile?.name || '';
-  sessionId = 'wa_' + senderPhone;
+  sessionId = tenant.client_id + ':wa_' + senderPhone;
   messageText = (msg.type === 'text' && msg.text?.body) ? msg.text.body : (msg.caption || '[Non-text message received]');
 } else {
   channel = 'web';
   messageText = body.message || body.text || '';
   senderPhone = body.patientPhone || body.phone || '';
   senderName = body.patientName || body.name || '';
-  sessionId = body.sessionId || body.session_id || 'demo_session_' + (senderPhone || 'guest');
+  const rawSid = body.sessionId || body.session_id || ('demo_session_' + (senderPhone || 'guest'));
+  sessionId = String(rawSid).startsWith(tenant.client_id + ':') ? String(rawSid) : (tenant.client_id + ':' + rawSid);
 }
 
 return [{
@@ -984,7 +1093,8 @@ if (!hasLiveSheets) {
     p.preferred_slot || p.slot || '',
     p.patient_name || 'Patient',
     p.treatment_needed || 'Dental Consultation',
-    staticData
+    staticData,
+    tenant.client_id
   );
   return [{
     json: {
@@ -1004,6 +1114,7 @@ return [{
     sheets_webhook_url: sheetsUrl,
     calendar_request: {
       action: input.calendar_action,
+      client_id: tenant.client_id,
       calendar_enabled: true,
       calendar_id: tenant.secrets?.calendar_id || 'primary',
       apps_script_secret: tenant.secrets?.apps_script_secret || '',
@@ -1028,6 +1139,16 @@ if (typeof httpRes.data === 'string') {
   try { parsed = JSON.parse(httpRes.data); } catch (e) {}
 } else if (httpRes.body && typeof httpRes.body === 'object') {
   parsed = httpRes.body;
+}
+const hasHttpErr = Boolean(httpRes.error || (httpRes.statusCode && Number(httpRes.statusCode) >= 400));
+if (hasHttpErr) {
+  parsed = {
+    status: 'error',
+    calendar_status: 'calendar_sync_failed',
+    available: false,
+    error: httpRes.error?.message || 'Google Apps Script Calendar request failed',
+    recovery_hint: 'Verify SHEETS_WEBHOOK_URL and CalendarApp permissions in Apps Script, then retry.'
+  };
 }
 return [{
   json: {
@@ -1074,16 +1195,26 @@ if (callType === 'ai_callback') {
   tenant.usage.ai_callbacks = (tenant.usage.ai_callbacks || 0) + 1;
 }
 
+const callId = (dispatch.has_live_carrier ? 'LIVE_CALL_' : 'SIM_CALL_') + Date.now();
+const callMode = dispatch.has_live_carrier ? 'live_carrier' : 'local_simulator';
+const defaultNotes = p.notes || (dispatch.has_live_carrier
+  ? 'Live carrier call dispatched via ' + dispatch.provider
+  : 'Simulated browser click-to-call session for ' + patientName + ' (' + (patientPhone || 'No phone') + ')');
+
 const logEntry = {
+  call_id: callId,
   timestamp: new Date().toISOString(),
   client_id: tenant.client_id,
   patient_name: patientName,
   patient_phone: patientPhone || 'Not Provided',
   call_type: callType,
   provider: dispatch.provider,
+  mode: callMode,
+  status: dispatch.has_live_carrier ? 'dispatching' : 'simulated_connected',
   call_status: dispatch.has_live_carrier ? 'dispatching' : 'simulated_connected',
-  duration_sec: p.duration_sec || 0,
-  notes: p.notes || ''
+  duration_sec: p.duration_sec || 35,
+  failure_reason: '',
+  notes: defaultNotes
 };
 staticData.callLogs.push(logEntry);
 if (staticData.callLogs.length > 100) staticData.callLogs = staticData.callLogs.slice(-100);
@@ -1101,12 +1232,15 @@ return [{
     log_entry: logEntry,
     voice_response: {
       status: 'success',
+      call_id: callId,
+      mode: callMode,
       client_id: tenant.client_id,
       provider: dispatch.provider,
       call_status: dispatch.has_live_carrier ? 'initiated' : 'simulated_ready',
       patient_name: patientName,
       patient_phone: patientPhone,
       call_type: callType,
+      notes: defaultNotes,
       call_log: logEntry,
       payload_preview: dispatch.has_live_carrier ? undefined : JSON.parse(dispatch.voice_request_body)
     }
@@ -1280,6 +1414,9 @@ if (!parsed || !parsed.reply) {
   }];
 }
 
+const treatmentStr = String(parsed.treatment_needed || upstream.session_state?.treatment_needed || '').trim();
+const urgencyStr = String(parsed.urgency || 'normal').toLowerCase() === 'urgent' ? 'urgent' : 'normal';
+const cbReq = Boolean(parsed.callback_requested || urgencyStr === 'urgent');
 const normalized = {
   reply: String(parsed.reply || ''),
   intent: parsed.intent || (parsed.booking_captured ? 'book' : 'inquiry'),
@@ -1288,9 +1425,11 @@ const normalized = {
   patient_name: String(parsed.patient_name || upstream.session_state?.patient_name || upstream.sender_name || '').trim(),
   patient_phone: String(parsed.patient_phone || upstream.session_state?.patient_phone || upstream.sender_phone || '').trim(),
   preferred_slot: String(parsed.preferred_slot || upstream.session_state?.preferred_slot || '').trim(),
-  treatment_needed: String(parsed.treatment_needed || upstream.session_state?.treatment_needed || '').trim(),
-  urgency: String(parsed.urgency || 'normal').toLowerCase() === 'urgent' ? 'urgent' : 'normal',
-  callback_requested: Boolean(parsed.callback_requested || String(parsed.urgency || '').toLowerCase() === 'urgent')
+  treatment_needed: treatmentStr,
+  specialist_assigned: getSpecialistForTreatment(treatmentStr),
+  urgency: urgencyStr,
+  callback_requested: cbReq,
+  human_handoff: Boolean(parsed.human_handoff || cbReq)
 };
 
 return [{
@@ -1324,8 +1463,10 @@ let patientName = (aiOut.patient_name || session.patient_name || input.sender_na
 let patientPhone = (aiOut.patient_phone || session.patient_phone || input.sender_phone || '').trim();
 let preferredSlot = (aiOut.preferred_slot || session.preferred_slot || '').trim();
 let treatmentNeeded = (aiOut.treatment_needed || session.treatment_needed || 'Dental Consultation').trim();
+let specialistAssigned = aiOut.specialist_assigned || 'Dr. Ganesh C. Kulkarni & Multi-Speciality Team';
 let urgency = (aiOut.urgency || 'normal').toLowerCase() === 'urgent' ? 'urgent' : 'normal';
 let callbackRequested = Boolean(aiOut.callback_requested || urgency === 'urgent');
+let humanHandoff = Boolean(aiOut.human_handoff || callbackRequested);
 
 let bookingStatus = aiOut.booking_status || session.booking_status || 'New Lead';
 if (intent === 'cancel') bookingStatus = 'Cancelled';
@@ -1336,7 +1477,7 @@ const phoneDigits = patientPhone.replace(/\\D/g, '');
 const hasName = Boolean(patientName && patientName.length > 1);
 const hasPhoneOrSlot = Boolean(phoneDigits.length >= 10 || (preferredSlot && preferredSlot.length > 2));
 const isActionCapture = (intent === 'cancel' || intent === 'reschedule') && (hasName || phoneDigits.length >= 10);
-const bookingCaptured = Boolean(aiOut.booking_captured || (hasName && hasPhoneOrSlot) || (isActionCapture && (intent === 'cancel' || (aiOut.preferred_slot && aiOut.preferred_slot.length > 2))));
+const bookingCaptured = Boolean(aiOut.booking_captured || (hasName && hasPhoneOrSlot && intent !== 'reschedule' && intent !== 'cancel') || (isActionCapture && (intent === 'cancel' || (aiOut.preferred_slot && aiOut.preferred_slot.length > 2))));
 
 if (patientName) session.patient_name = patientName;
 if (patientPhone) session.patient_phone = patientPhone;
@@ -1356,8 +1497,10 @@ const nowIso = new Date().toISOString();
 if (bookingCaptured) {
   const normPhone = phoneDigits.slice(-10);
   const existingIdx = staticData.leads.findIndex(l =>
-    (normPhone.length === 10 && (l.patient_phone || '').replace(/\\D/g, '').slice(-10) === normPhone) ||
-    (l.session_id === sessionId)
+    (l.client_id || 'smylexl_sinhagad') === tenant.client_id && (
+      (normPhone.length === 10 && (l.patient_phone || '').replace(/\\D/g, '').slice(-10) === normPhone) ||
+      (l.session_id === sessionId)
+    )
   );
   const leadRecord = {
     timestamp: nowIso,
@@ -1367,10 +1510,12 @@ if (bookingCaptured) {
     patient_phone: patientPhone || 'Not Provided',
     preferred_slot: preferredSlot || 'Flexible',
     treatment_needed: treatmentNeeded,
+    specialist_assigned: specialistAssigned,
     urgency: urgency,
     booking_status: bookingStatus,
     channel: input.channel || 'web',
-    callback_requested: callbackRequested
+    callback_requested: callbackRequested,
+    human_handoff: humanHandoff
   };
   if (existingIdx >= 0) {
     staticData.leads[existingIdx] = { ...staticData.leads[existingIdx], ...leadRecord };
@@ -1408,8 +1553,10 @@ return [{
     patient_phone: patientPhone,
     preferred_slot: preferredSlot,
     treatment_needed: treatmentNeeded,
+    specialist_assigned: specialistAssigned,
     urgency: urgency,
     callback_requested: callbackRequested,
+    human_handoff: humanHandoff,
     ai_source: input.ai_source || 'fallback_engine',
     client_id: tenant.client_id,
     addons: getPublicClientConfig(tenant).addons,
@@ -1476,7 +1623,7 @@ const sheetsUrl = upstream.sheets_webhook_url || tenant.secrets?.sheets_webhook_
 const hasLiveCal = Boolean(sheetsUrl && sheetsUrl.startsWith('http') && !sheetsUrl.includes('PASTE_'));
 
 if (!hasLiveCal) {
-  const sim = runSimulatedCalendar(calAction, upstream.preferred_slot, upstream.patient_name, upstream.treatment_needed, staticData);
+  const sim = runSimulatedCalendar(calAction, upstream.preferred_slot, upstream.patient_name, upstream.treatment_needed, staticData, tenant.client_id);
   return [{
     json: {
       ...upstream,
@@ -1496,6 +1643,7 @@ return [{
     has_live_chat_calendar_url: true,
     chat_calendar_request: {
       action: calAction,
+      client_id: tenant.client_id,
       calendar_enabled: true,
       calendar_id: tenant.secrets?.calendar_id || 'primary',
       apps_script_secret: tenant.secrets?.apps_script_secret || '',
@@ -1519,10 +1667,15 @@ if (typeof httpRes.data === 'string') {
 } else if (httpRes.body && typeof httpRes.body === 'object') {
   parsed = httpRes.body;
 }
+const hasHttpErr = Boolean(httpRes.error || (httpRes.statusCode && Number(httpRes.statusCode) >= 400) || parsed.status === 'error');
+const calStatus = hasHttpErr
+  ? 'calendar_sync_failed'
+  : (parsed.calendar_status || (parsed.status === 'conflict' ? 'conflict' : 'synced'));
 return [{
   json: {
     ...upstream,
-    calendar_status: parsed.calendar_status || (parsed.status === 'conflict' ? 'conflict' : 'synced'),
+    calendar_status: calStatus,
+    calendar_sync_error: hasHttpErr ? (httpRes.error?.message || parsed.message || 'Calendar sync failed') : '',
     calendar_event_id: parsed.calendar_event_id || '',
     calendar_link: parsed.calendar_link || '',
     calendar_conflicts: parsed.conflicts || [],
@@ -2140,7 +2293,7 @@ const workflow = {
         headerParameters: { parameters: [{ name: "Content-Type", value: "application/json" }] },
         sendBody: true,
         specifyBody: "json",
-        jsonBody: "={{ JSON.stringify({ action: 'upsert_lead', session_id: $json.session_id, timestamp: $json.timestamp, patient_name: $json.patient_name, patient_phone: $json.patient_phone, preferred_slot: $json.preferred_slot, treatment_needed: $json.treatment_needed, urgency: $json.urgency, channel: $json.channel, intent: $json.intent, booking_status: $json.booking_status, callback_requested: $json.callback_requested, ai_reply: $json.reply }) }}",
+        jsonBody: "={{ JSON.stringify({ action: 'upsert_lead', client_id: $json.client_id || 'smylexl_sinhagad', session_id: $json.session_id, timestamp: $json.timestamp, patient_name: $json.patient_name, patient_phone: $json.patient_phone, preferred_slot: $json.preferred_slot, treatment_needed: $json.treatment_needed, urgency: $json.urgency, channel: $json.channel, intent: $json.intent, booking_status: $json.booking_status, callback_requested: $json.callback_requested, ai_reply: $json.reply }) }}",
         options: {}
       },
       id: "node-http-sheets-sync-14",

@@ -1,0 +1,16 @@
+{
+  "name": "smylexl-dental-ai-receptionist",
+  "version": "1.0.0",
+  "description": "SmyleXL Dental Clinic – AI Receptionist & Lead Sync (WhatsApp Demo + n8n Workflow Engine)",
+  "main": "server.js",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "node build_workflow.js",
+    "lint": "node --check server.js && node --check workflow_runner.js && node --check build_workflow.js",
+    "test": "node --test workflow_runner.test.js && node test_workflow.js --sim"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}
