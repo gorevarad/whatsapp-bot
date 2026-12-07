@@ -7,8 +7,13 @@
     "dev": "node server.js",
     "start": "node server.js",
     "build": "node build_workflow.js",
-    "lint": "node --check server.js && node --check workflow_runner.js && node --check build_workflow.js",
-    "test": "node --test workflow_runner.test.js && node test_workflow.js --sim"
+    "build:workflow": "node build_workflow.js",
+    "lint": "node --check server.js && node --check workflow_runner.js && node --check build_workflow.js && node --check scripts/setup_local_n8n.js",
+    "test": "node --test workflow_runner.test.js && node test_workflow.js --sim && node test_sheets_sync.js",
+    "test:live": "N8N_WEBHOOK_URL=http://localhost:3000/webhook/smylexl-sinhagad node test_workflow.js",
+    "test:n8n": "N8N_WEBHOOK_URL=http://localhost:5678/webhook/smylexl-sinhagad node test_workflow.js",
+    "docker:up": "node scripts/setup_local_n8n.js",
+    "docker:down": "docker compose down"
   },
   "dependencies": {
     "express": "^4.21.2"

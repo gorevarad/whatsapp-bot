@@ -62,30 +62,58 @@ SmyleXL AI Receptionist is a self-hostable, ₹0/month-core multi-tenant WhatsAp
 | `test_workflow.js` | End-to-end automated verification suite (20 Stage 1 & Stage 2 tests). |
 | `test_sheets_sync.js` | Automated verification suite for Google Apps Script CRM upsert, duplicate prevention, Calendar, and `Call_Logs`. |
 | `workflow_runner.test.js` | Node.js `node:test` unit test suite for `workflow_runner.js`. |
+| `docker-compose.yml` | Local Docker Compose configuration for n8n (`:5678`) with `Asia/Kolkata` timezone, CORS, and mounted workflow JSON. |
+| `scripts/setup_local_n8n.js` | Cross-platform automated provisioner that starts Docker n8n, imports & activates `smylexl_n8n_workflow.json`, and runs all 20 E2E tests against `:5678`. |
+| `start_local.sh` / `start_local.bat` | One-click local startup scripts for macOS/Linux/WSL and Windows. |
 | `walkthrough.md` | Full engineering walkthrough, test report, and completion checklist. |
 
 ---
 
-## 3. Quick Start & Deployment Guide
+## 3. Running Locally on Your Computer (Node.js + Docker n8n)
 
-### Option A: Run Directly with Built-In Express Workflow Server (Port 3000)
+### Option A: One-Click Local Launch (Recommended)
+Run the startup script for your OS — it installs dependencies, builds `smylexl_n8n_workflow.json`, runs all tests, automatically provisions Docker n8n if Docker Desktop is running, and starts the web server on `http://localhost:3000`:
+
+- **macOS / Linux / WSL:**
+  ```bash
+  chmod +x start_local.sh
+  ./start_local.sh
+  ```
+- **Windows (Command Prompt or PowerShell):**
+  ```bat
+  start_local.bat
+  ```
+
+### Option B: Run Built-In Express Workflow Server (Port 3000 — No Docker Required)
 ```bash
 npm install
-node build_workflow.js
+npm run build:workflow
+npm test
 npm start
 ```
-- **Clinic Reception UI:** `http://localhost:3000/` (or `http://localhost:3000/demo_ui.html`)
-- **Agency Admin Console:** `http://localhost:3000/admin.html`
-- **Reception Webhook:** `http://localhost:3000/webhook/smylexl-sinhagad`
-- **Admin Webhook:** `http://localhost:3000/webhook/smylexl-admin`
+- **Clinic Reception UI:** `http://localhost:3000/demo_ui.html`
+- **Agency Admin Console:** `http://localhost:3000/admin.html` (Default local key: `smylexl_admin_secret_2026` — click **"Use Default Local Key"** on login)
+- **Built-in Reception Webhook:** `http://localhost:3000/webhook/smylexl-sinhagad`
+- **Built-in Admin Webhook:** `http://localhost:3000/webhook/smylexl-admin`
 
-### Option B: Self-Hosted Docker n8n Deployment (Port 5678)
+### Option C: Automated Docker Compose n8n Deployment (Port 5678)
+Make sure **Docker Desktop** (or Docker Engine) is running on your computer, then run:
 ```bash
-docker run -it --rm --name n8n -p 5678:5678 -v n8n_data:/home/node/.n8n docker.n8n.io/n8nio/n8n
+npm run docker:up
 ```
-1. Open `http://localhost:5678` and import `smylexl_n8n_workflow.json`.
-2. Toggle the workflow to **Active**.
-3. In `demo_ui.html`, set the Webhook URL to `http://localhost:5678/webhook/smylexl-sinhagad` (or use `/webhook/smylexl-sinhagad` on port 3000).
+What `npm run docker:up` (`node scripts/setup_local_n8n.js`) does automatically:
+1. Rebuilds `smylexl_n8n_workflow.json` (61 built-in n8n nodes, workflow ID `smylexl-ai-receptionist-v2`).
+2. Launches `docker compose up -d` using `docker-compose.yml` on `http://localhost:5678`.
+3. Waits for `http://localhost:5678/healthz` to come online.
+4. Imports `/workflows/smylexl_n8n_workflow.json` inside the `smylexl-n8n` container and activates it (`--active=true`).
+5. Restarts the container so production webhooks register immediately and runs all **20 end-to-end tests** against `http://localhost:5678/webhook/smylexl-sinhagad`.
+
+Once running, you can switch between **`⚡ App Server (:3000)`**, **`🐳 Docker n8n (:5678 Proxy)`**, and **`🐳 Docker n8n (Direct :5678)`** directly from the top Engine selector dropdown in `demo_ui.html` and `admin.html`.
+
+To stop the Docker container anytime:
+```bash
+npm run docker:down
+```
 
 ---
 
@@ -93,11 +121,11 @@ docker run -it --rm --name n8n -p 5678:5678 -v n8n_data:/home/node/.n8n docker.n
 
 1. **Environment Variables (`.env` / `.env.example`):**
    - `ADMIN_SECRET_KEY`: Server-side password for `/admin.html` and `/webhook/smylexl-admin` (default in dev: `smylexl_admin_secret_2026`).
-   - `GEMINI_API_KEY`: Optional Google Gemini 2.5 Flash API key (falls back to built-in deterministic multilingual clinic engine when omitted).
-   - `SHEETS_WEBHOOK_URL`: Deployed Google Apps Script Web App URL.
+   - `OPENROUTER_API_KEY`: Optional OpenRouter / LLM API key (falls back to built-in deterministic multilingual clinic engine when omitted).
+   - `SHEETS_WEB_APP_URL`: Deployed Google Apps Script Web App URL.
 2. **Google Sheets & CalendarApp (`sheets_apps_script.gs`):**
    - Create a Google Sheet, open **Extensions → Apps Script**, paste `sheets_apps_script.gs`, and click **Deploy → New deployment → Web app** (`Execute as: Me`, `Who has access: Anyone`).
-   - Paste the Web App URL into **Agency Admin Console → Server-Side Integration Credentials** (or `SHEETS_WEBHOOK_URL`).
+   - Paste the Web App URL into **Agency Admin Console → Server-Side Integration Credentials** (or `SHEETS_WEB_APP_URL`).
 3. **Meta WhatsApp Cloud API (v21.0):**
    - Configure your Meta Callback URL to `/webhook/smylexl-sinhagad` with Verify Token `smylexl_sinhagad_token`.
 
@@ -106,15 +134,12 @@ docker run -it --rm --name n8n -p 5678:5678 -v n8n_data:/home/node/.n8n docker.n
 ## 5. Running the Automated Verification Suites
 
 ```bash
-# Regenerate 61-node n8n workflow JSON
-node build_workflow.js
+# Run all offline suites (3 unit tests + 20 workflow tests + 6 Google Apps Script CRM/Calendar/Call_Logs tests)
+npm test
 
-# Run 20-test Stage 1 + Stage 2 workflow verification suite
-node test_workflow.js --sim
+# Run 20 live HTTP E2E tests against the running local server on port 3000
+npm run test:live
 
-# Run Google Apps Script CRM, Calendar & Call_Logs test suite
-node test_sheets_sync.js
-
-# Run unit tests
-node --test workflow_runner.test.js
+# Run 20 live HTTP E2E tests against local Docker n8n on port 5678
+npm run test:n8n
 ```

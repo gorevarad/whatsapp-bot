@@ -568,7 +568,14 @@
       <div id="loginErrorBox" class="alert-box"></div>
 
       <div class="form-group">
-        <label for="adminEndpointInput">n8n Admin Webhook Endpoint</label>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <label for="adminEndpointInput">n8n Admin Webhook Endpoint</label>
+          <select id="adminEngineModeSelect" aria-label="Admin Execution Target" onchange="switchAdminEngineMode(this.value)" style="background:var(--bg-input);border:1px solid var(--border-line);color:var(--accent-teal);border-radius:4px;font-size:11px;padding:3px 6px;cursor:pointer;">
+            <option value="builtin">⚡ App Server (:3000)</option>
+            <option value="docker_proxy">🐳 Docker n8n (:5678 Proxy)</option>
+            <option value="docker_direct">🐳 Docker n8n (Direct :5678)</option>
+          </select>
+        </div>
         <input
           type="text"
           id="adminEndpointInput"
@@ -579,7 +586,12 @@
       </div>
 
       <div class="form-group">
-        <label for="adminSecretKeyInput">ADMIN_SECRET_KEY</label>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <label for="adminSecretKeyInput">ADMIN_SECRET_KEY</label>
+          <button type="button" onclick="fillDefaultLocalKey()" style="background:transparent;border:none;color:var(--accent-teal);font-size:11px;font-weight:600;cursor:pointer;padding:0;">
+            Use Default Local Key
+          </button>
+        </div>
         <input
           type="password"
           id="adminSecretKeyInput"
@@ -587,7 +599,7 @@
           placeholder="Enter server ADMIN_SECRET_KEY..."
           required
         >
-        <span style="font-size:11px;color:var(--text-muted);">Verified server-side by the n8n Admin Webhook. Never stored in localStorage.</span>
+        <span style="font-size:11px;color:var(--text-muted);">Verified server-side by the n8n Admin Webhook. Local dev default: <code class="tabular-nums">smylexl_admin_secret_2026</code></span>
       </div>
 
       <button type="submit" class="btn primary" id="loginSubmitBtn">Verify & Unlock Console</button>
@@ -1165,6 +1177,40 @@
         showToast(err.message, 'error');
       }
     }
+
+    function getAdminBaseOrigin() {
+      return window.location.protocol === 'file:' ? 'http://localhost:3000' : '';
+    }
+
+    function switchAdminEngineMode(mode) {
+      const input = document.getElementById('adminEndpointInput');
+      const base = getAdminBaseOrigin();
+      if (mode === 'docker_proxy') {
+        input.value = `${base}/webhook-n8n/smylexl-admin`;
+      } else if (mode === 'docker_direct') {
+        input.value = 'http://localhost:5678/webhook/smylexl-admin';
+      } else {
+        input.value = `${base}/webhook/smylexl-admin`;
+      }
+      adminEndpoint = input.value;
+    }
+
+    function fillDefaultLocalKey() {
+      const keyInput = document.getElementById('adminSecretKeyInput');
+      if (keyInput) {
+        keyInput.value = 'smylexl_admin_secret_2026';
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      if (window.location.protocol === 'file:') {
+        const input = document.getElementById('adminEndpointInput');
+        if (input && input.value.startsWith('/')) {
+          input.value = `http://localhost:3000${input.value}`;
+          adminEndpoint = input.value;
+        }
+      }
+    });
   </script>
 </body>
 </html>

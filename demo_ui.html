@@ -1200,12 +1200,20 @@
     <div class="banner-actions">
       <div class="endpoint-pill" title="Tenant Client ID (Multi-Tenant Isolation)">
         <span>Tenant:</span>
-        <input type="text" id="clientIdInput" aria-label="Tenant Client ID" value="smylexl_sinhagad" style="width:130px;color:#38bdf8;" onchange="loadClientConfig()">
+        <input type="text" id="clientIdInput" aria-label="Tenant Client ID" value="smylexl_sinhagad" style="width:125px;color:#38bdf8;" onchange="loadClientConfig()">
+      </div>
+      <div class="endpoint-pill" title="Switch between Built-in Node Engine (:3000) and Local Docker n8n (:5678)">
+        <span>Engine:</span>
+        <select id="engineModeSelect" aria-label="Execution Engine Mode" onchange="switchEngineMode(this.value)" style="background:transparent;border:none;color:#10b981;font-size:12px;font-weight:600;outline:none;cursor:pointer;">
+          <option value="builtin" style="background:#111b21;color:#e2e8f0;">⚡ App Server (:3000)</option>
+          <option value="docker_proxy" style="background:#111b21;color:#e2e8f0;">🐳 Docker n8n (:5678 Proxy)</option>
+          <option value="docker_direct" style="background:#111b21;color:#e2e8f0;">🐳 Docker n8n (Direct :5678)</option>
+        </select>
       </div>
       <div class="endpoint-pill" title="Active AI Receptionist Webhook URL">
-        <div class="status-dot"></div>
+        <div class="status-dot" id="engineStatusDot"></div>
         <span>Webhook:</span>
-        <input type="text" id="webhookUrlInput" aria-label="Webhook URL" value="/webhook/smylexl-sinhagad" style="width:185px;">
+        <input type="text" id="webhookUrlInput" aria-label="Webhook URL" value="/webhook/smylexl-sinhagad" style="width:175px;">
       </div>
       <button class="btn-action" onclick="openDailySummary()" title="View Daily Reception Summary">
         📋 Daily Summary
@@ -1213,7 +1221,7 @@
       <button class="btn-action" onclick="resetSession()" title="Clear chat and reset static memory">
         🔄 Reset Session
       </button>
-      <a href="/admin.html" class="btn-action primary" style="text-decoration:none;" title="Open Agency Admin Panel to Manage Tenants & Paid Add-ons">
+      <a href="/admin.html" id="agencyAdminLink" class="btn-action primary" style="text-decoration:none;" title="Open Agency Admin Panel to Manage Tenants & Paid Add-ons">
         🔐 Agency Admin
       </a>
     </div>
@@ -2345,7 +2353,50 @@
       loadClientConfig();
     }
 
+    function getBaseOrigin() {
+      return window.location.protocol === 'file:' ? 'http://localhost:3000' : '';
+    }
+
+    function switchEngineMode(mode) {
+      const input = document.getElementById('webhookUrlInput');
+      const base = getBaseOrigin();
+      if (mode === 'docker_proxy') {
+        input.value = `${base}/webhook-n8n/smylexl-sinhagad`;
+      } else if (mode === 'docker_direct') {
+        input.value = 'http://localhost:5678/webhook/smylexl-sinhagad';
+      } else {
+        input.value = `${base}/webhook/smylexl-sinhagad`;
+      }
+      loadClientConfig();
+    }
+
+    async function checkLocalEngines() {
+      if (window.location.protocol === 'file:') {
+        const input = document.getElementById('webhookUrlInput');
+        if (input && input.value.startsWith('/')) {
+          input.value = `http://localhost:3000${input.value}`;
+        }
+        const adminLink = document.getElementById('agencyAdminLink');
+        if (adminLink) {
+          adminLink.setAttribute('href', 'admin.html');
+        }
+      }
+      try {
+        const res = await fetch(`${getBaseOrigin()}/api/local-status`);
+        if (res.ok) {
+          const info = await res.json();
+          const select = document.getElementById('engineModeSelect');
+          if (select && info.docker_n8n_online) {
+            select.title = 'Docker n8n (:5678) is ONLINE and ready';
+          }
+        }
+      } catch (_e) {
+        // ignore offline check
+      }
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
+      checkLocalEngines();
       loadClientConfig();
     });
     window.addEventListener('focus', () => {
